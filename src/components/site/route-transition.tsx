@@ -11,14 +11,18 @@ import { driver } from '../../content/driver'
  *   - the cut-out McLaren dives into the box (top-right) sitting a touch low so
  *     the 28 reads, holds for the stop, then launches out nose-first to
  *     bottom-left while papaya smoke billows from its rear (upper-right),
- *   - after it clears, the verdict lands as two solid papaya words — line 1
- *     `PERFECT`/`GOOD` (from the stop time), line 2 `PITSTOP` — that pop in and
- *     hold,
- *   - then those same words turn TRANSPARENT and jump out to reveal the page:
- *     a knockout layer (the dark panel colour with the two words punched out as
- *     holes) crossfades in over the solid words, then its text scales up so the
- *     holes grow until the new page — mounted behind on a lower z — is fully
- *     revealed. The scale-up IS the reveal; no sliding curtain.
+ *   - after it clears, the verdict lands as ONE element: a papaya knockout panel
+ *     with the two words — line 1 `PERFECT`/`GOOD` (from the stop time), line 2
+ *     `PITSTOP` — punched out as transparent holes (a single SVG mask). It pops
+ *     in over the dark pit panel, so the holes read as crisp DARK words on
+ *     papaya — the "solid" beat. The words never move/resize after this.
+ *   - the reveal is a seamless backdrop swap, no colour flip: the dark pit panel
+ *     fades out behind the papaya knockout, so the same holes now show the NEW
+ *     PAGE (mounted further behind on a lower z) — the words read as transparent
+ *     windows. Then the whole papaya knockout fades out uniformly (with a tiny
+ *     scale "jump" for the pop), revealing the page cleanly — no sliding curtain,
+ *     no flat-colour flash, because a uniform autoAlpha fade never parks a solid
+ *     papaya glyph-gap centre-screen the way a giant scale-up would.
  * The car sits on a higher z-layer than the number, overlapping it at centre.
  * Driven by onBeforeNavigate. No-op under reduced motion; never on first load.
  */
@@ -27,10 +31,13 @@ export function RouteTransition() {
   const panelRef = useRef<HTMLDivElement>(null)
   const numberRef = useRef<HTMLSpanElement>(null)
   const carRef = useRef<HTMLDivElement>(null)
-  // The knockout reveal layer (SVG) sits on its own fixed surface at the same
-  // z as the panel; the new page renders behind it, showing through the holes.
+  // The knockout reveal layer (SVG) sits on its own fixed surface just ABOVE
+  // the dark panel (same z, later in DOM). The dark panel shows through the
+  // holes for the "solid" beat; once it fades, the new page (lower z, mounted
+  // behind) shows through instead — a seamless backdrop swap.
   const knockoutRef = useRef<HTMLDivElement>(null)
-  // The scaled text group inside the SVG mask — growing it grows the holes.
+  // The text group inside the SVG mask — given a small punchy scale "jump" for
+  // the reveal pop (NOT scaled to giant size, which would flash flat papaya).
   const koGroupRef = useRef<SVGGElement>(null)
   // The first verdict word in the mask, set per-navigation to PERFECT / GOOD.
   const koVerdictRef = useRef<SVGTextElement>(null)
@@ -53,9 +60,6 @@ export function RouteTransition() {
     const smokeExit = q('[data-smoke-exit]')
     const header = q('[data-header]')[0]
     const timer = q('[data-timer]')[0]
-    // The two solid papaya verdict words rendered on the panel itself.
-    const verdict = q('[data-verdict]')
-    const verdictWord = q('[data-verdict-word]')[0]
 
     const play = () => {
       // Kill any in-flight timeline + tweens, then hard-reset BOTH the panel
@@ -63,15 +67,14 @@ export function RouteTransition() {
       // rapid re-navigation can interrupt mid-flight, so this is the invariant
       // that prevents either surface from being left stuck over the page.
       tlRef.current?.kill()
-      gsap.killTweensOf([panel, number, car, header, knockout, koGroup, ...verdict, ...smoke, ...smokeExit])
+      gsap.killTweensOf([panel, number, car, header, knockout, koGroup, ...smoke, ...smokeExit])
       gsap.set(panel, { autoAlpha: 0, yPercent: 100 })
-      gsap.set(knockout, { autoAlpha: 0 })
+      gsap.set(knockout, { autoAlpha: 0, scale: 1 })
       gsap.set(koGroup, { scale: 1 })
       // A believable F1 stop time, fresh each navigation. Under ~2.2s reads as
       // a flawless stop; otherwise still a solid one.
       const stop = 2 + Math.random() * 0.5
       const word = stop < 2.2 ? 'PERFECT' : 'GOOD'
-      if (verdictWord) verdictWord.textContent = word
       koVerdict.textContent = word
       const counter = { v: 0 }
       const renderTime = () => {
@@ -84,7 +87,6 @@ export function RouteTransition() {
         .timeline({ onInterrupt: () => gsap.set([panel, knockout], { autoAlpha: 0 }) })
         .set(panel, { autoAlpha: 1, yPercent: 100 })
         .set(header, { autoAlpha: 0, y: -16 })
-        .set(verdict, { autoAlpha: 0, scale: 0.86, y: 12 })
         .set(number, { autoAlpha: 0, yPercent: 90, scale: 0.92 })
         .set(car, { autoAlpha: 0, x: '58vw', y: '-50vh', scale: 1.06, filter: 'blur(14px)' })
         .set([...smoke, ...smokeExit], { autoAlpha: 0, scale: 0.4 })
@@ -105,22 +107,33 @@ export function RouteTransition() {
         .to(number, { autoAlpha: 0, yPercent: -30, duration: 0.4, ease: 'power2.in' }, 1.32)
         .to(smoke, { autoAlpha: 0.55, scale: 1.7, duration: 0.5, ease: 'power1.out' }, 1.25)
         .to(smokeExit, { autoAlpha: 0.75, scale: 1.3, duration: 0.5, ease: 'power2.out', stagger: 0.08 }, 1.3)
-        // car has cleared (~1.67); the verdict lands as two solid papaya words
+        // car has cleared (~1.67). The verdict lands as ONE element — the papaya
+        // knockout pops in OVER the still-present dark panel, so its holes read
+        // as crisp dark words on papaya (the "solid" beat). A soft scale/alpha
+        // pop, no size-jump, no crossfade with a second layer.
         .to(header, { autoAlpha: 0, y: -10, duration: 0.22, ease: 'power2.in' }, 1.7)
-        .to(verdict, { autoAlpha: 1, scale: 1, y: 0, duration: 0.42, ease: 'back.out(1.7)', stagger: 0.08 }, 1.78)
+        .fromTo(
+          knockout,
+          { autoAlpha: 0, scale: 0.9 },
+          { autoAlpha: 1, scale: 1, duration: 0.46, ease: 'expo.out' },
+          1.78,
+        )
         .to([...smoke, ...smokeExit], { autoAlpha: 0, scale: 2, duration: 0.5, ease: 'power1.out' }, 1.8)
-        // hold the verdict ~0.5s, then crossfade the same words to a knockout: a
-        // bright papaya panel floods in with the words punched out as holes while
-        // the solid words + dark pit panel fade out — reads as them turning clear.
-        .to(knockout, { autoAlpha: 1, duration: 0.34, ease: 'power2.out' }, 2.4)
-        .to([...verdict, panel], { autoAlpha: 0, duration: 0.34, ease: 'power2.out' }, 2.4)
-        // jump out — scale the holes up until the page behind is fully revealed
-        .to(koGroup, { scale: 26, duration: 0.72, ease: 'power4.out' }, 2.7)
-        // page is revealed; clear the now hole-only layer
-        .to(knockout, { autoAlpha: 0, duration: 0.2, ease: 'power1.in' }, 3.3)
+        // backdrop swap: fade the dark pit panel out behind the papaya knockout.
+        // The holes were showing the dark panel; now they show the NEW PAGE
+        // (mounted behind on a lower z). Same words, no move/resize — they simply
+        // turn from dark words into transparent windows. Seamless.
+        .to(panel, { autoAlpha: 0, duration: 0.4, ease: 'power2.inOut' }, 2.4)
+        // jump-out + reveal: a punchy but contained scale "jump" on the text
+        // group for the pop, while the whole papaya panel fades out uniformly to
+        // reveal the page. The uniform fade (not a giant glyph scale-up) means
+        // zero flat-colour flash; the gentle panel scale-up adds depth.
+        .to(koGroup, { scale: 1.28, duration: 0.5, ease: 'back.out(2.2)' }, 2.78)
+        .to(knockout, { scale: 1.06, duration: 0.58, ease: 'expo.inOut' }, 2.78)
+        .to(knockout, { autoAlpha: 0, duration: 0.56, ease: 'power2.inOut' }, 2.84)
         // final guaranteed-hidden state for every full-screen layer
         .set([panel, knockout], { autoAlpha: 0 })
-        .set(koGroup, { scale: 1 })
+        .set([knockout, koGroup], { scale: 1 })
     }
 
     return router.subscribe('onBeforeNavigate', play)
@@ -145,27 +158,6 @@ export function RouteTransition() {
         <span className="font-mono text-[0.72rem] uppercase tracking-[0.55em] text-papaya">Pit Stop</span>
         <span data-timer className="font-mono text-[clamp(1.6rem,4.6vw,2.8rem)] font-semibold tabular-nums leading-none text-ink">
           0.00s
-        </span>
-      </div>
-
-      {/* Verdict — two solid papaya words, centred, that pop in after the car
-          clears and then crossfade into the knockout holes below. */}
-      <div
-        className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-center"
-        style={{ zIndex: 5 }}
-      >
-        <span
-          data-verdict
-          data-verdict-word
-          className="font-signature text-[clamp(2.5rem,9vw,5rem)] uppercase leading-[0.9] tracking-[0.02em] text-papaya drop-shadow-[0_0_34px_rgba(255,128,0,0.5)]"
-        >
-          PERFECT
-        </span>
-        <span
-          data-verdict
-          className="font-signature text-[clamp(2.5rem,9vw,5rem)] uppercase leading-[0.9] tracking-[0.02em] text-papaya drop-shadow-[0_0_34px_rgba(255,128,0,0.5)]"
-        >
-          PITSTOP
         </span>
       </div>
 
@@ -228,11 +220,14 @@ export function RouteTransition() {
       </span>
     </div>
 
-    {/* Knockout reveal layer — a bright papaya panel with the two verdict words
-        punched out as holes (high contrast, lando-style). Sits at the panel's z;
-        the new page renders behind it and shows THROUGH the letters. Scaling the text group
-        grows the holes until the page is fully revealed (the reveal mechanism
-        — no sliding curtain). Hidden until the timeline crossfades it in. */}
+    {/* Knockout reveal layer — the ONE verdict element. A papaya panel with the
+        two words punched out as transparent holes (a single SVG mask). It pops
+        in OVER the dark pit panel (rendered later in DOM, so it stacks on top at
+        the same z) — the holes show the dark panel → crisp dark words on papaya.
+        Once the dark panel fades, the holes show the new page (lower z, mounted
+        behind) → the same words become transparent windows. The whole panel then
+        fades out uniformly to reveal the page. Hidden until the timeline pops it
+        in; never moves/resizes during the backdrop swap. */}
     <div
       ref={knockoutRef}
       aria-hidden
@@ -241,7 +236,7 @@ export function RouteTransition() {
     >
       <svg className="h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">
         <defs>
-          {/* white = papaya panel shows; black = transparent hole (page shows) */}
+          {/* white = papaya panel shows; black = transparent hole (backdrop shows) */}
           <mask id="route-knockout" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
             <rect x="0" y="0" width="100" height="100" fill="#fff" />
             <g
@@ -252,17 +247,20 @@ export function RouteTransition() {
                 // var() resolves reliably in the style prop (not as an SVG
                 // presentation attribute), matching the rest of the codebase.
                 fontFamily: 'var(--font-signature)',
-                fontSize: '13px',
-                // Keep the scale-up centred on the glyphs, not the SVG's
-                // top-left origin — the standard SVG transform pitfall.
+                // ~14 user units on a 100-unit viewBox sliced to cover → glyphs
+                // fill ~14% of viewport height: a well-sized, centred verdict.
+                fontSize: '14px',
+                // The reveal scale "jump" stays centred on the glyphs, not the
+                // SVG's top-left origin — the standard SVG transform pitfall.
                 transformBox: 'fill-box',
                 transformOrigin: '50% 50%',
               }}
             >
-              <text ref={koVerdictRef} x="50" y="44" dominantBaseline="central">
+              {/* two lines centred about y=51, ~16-unit gap, for an even block */}
+              <text ref={koVerdictRef} x="50" y="43" dominantBaseline="central">
                 PERFECT
               </text>
-              <text x="50" y="60" dominantBaseline="central">
+              <text x="50" y="59" dominantBaseline="central">
                 PITSTOP
               </text>
             </g>

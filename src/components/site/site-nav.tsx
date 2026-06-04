@@ -1,25 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { driver } from '../../content/driver'
 import { BrandLogo } from './brand-logo'
 import { FullscreenMenu } from './fullscreen-menu'
 
-// "Tran Nam Phong" → first names + the surname (rendered in papaya).
-const words = driver.name.split(' ')
-const lastName = words[words.length - 1]
-const firstNames = words.slice(0, -1).join(' ')
-
 function Wordmark() {
-  return (
-    <span className="flex items-center gap-3">
-      <span className="flex h-7 w-7 items-center justify-center border border-papaya/70 text-papaya">
-        <BrandLogo className="h-4 w-4" />
-      </span>
-      <span className="font-display text-sm font-bold uppercase tracking-[0.03em] text-ink">
-        {firstNames} <span className="text-papaya">{lastName}</span>
-      </span>
-    </span>
-  )
+  // The TNP28 wordmark (Tran Nam Phong, No.28) is the brand mark itself.
+  return <BrandLogo className="h-5 w-auto sm:h-6" />
 }
 
 /**

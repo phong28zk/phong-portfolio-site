@@ -4,14 +4,112 @@ import gsap from 'gsap'
 import { driver, navLinks } from '../../content/driver'
 import { BrandLogo } from './brand-logo'
 
-// "Tran Nam Phong" → first names + the surname (rendered in papaya).
-const words = driver.name.split(' ')
-const lastName = words[words.length - 1]
-const firstNames = words.slice(0, -1).join(' ')
-
 // Home first, then the four telemetry sections. Typed as the same literal-href
 // union TanStack's <Link> expects, so route changes stay compile-checked.
 const menuLinks = [{ label: 'Home', href: '/' }, ...navLinks] as const
+
+// Each href is a literal route string, so reuse the exact union <Link> wants
+// rather than widening to `string` (keeps the to-prop compile-checked).
+type MenuHref = (typeof menuLinks)[number]['href']
+
+// Split a label into characters, mapping real spaces to a non-breaking space so
+// word gaps survive inside the per-char inline-block run and stay one stagger
+// step like every glyph (multi-word labels like "ON TRACK" keep their spacing).
+function toChars(label: string): string[] {
+  return Array.from(label).map((c) => (c === ' ' ? ' ' : c))
+}
+
+type RollingLinkProps = {
+  to: MenuHref
+  label: string
+  onClose: () => void
+}
+
+/**
+ * One big nav link with the landonorris.com per-character rolling hover: every
+ * glyph is a two-layer stack — the visible cap on top and an identical duplicate
+ * parked one line below. On pointer-enter each inner rolls UP (top exits, copy
+ * arrives) with a left→right stagger so the word cascades; on leave it rolls back.
+ *
+ * The char structure renders the same on server and client (so it never causes a
+ * hydration mismatch) and reads as a flat word at rest. The roll lives on the
+ * inner char layers only, so it composes cleanly with the link's own `data-line`
+ * open-reveal (which transforms the whole <Link>) and the full-width
+ * `.btn-hazard` underline. Reduced motion / coarse pointers simply skip wiring
+ * the hover tween — the label stays static, which IS its resting look.
+ */
+function RollingLink({ to, label, onClose }: RollingLinkProps) {
+  const linkRef = useRef<HTMLAnchorElement>(null)
+
+  // Wire the hover roll once against the pre-built inners — never re-create DOM
+  // per pointer event (that would thrash and reset an in-flight roll). Bail out
+  // under reduced motion or coarse pointers so the word just stays put.
+  useEffect(() => {
+    const el = linkRef.current
+    if (!el) return
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const fine = window.matchMedia('(pointer: fine)').matches
+    if (reduced || !fine) return
+
+    const inners = gsap.utils.toArray<HTMLElement>(el.querySelectorAll('[data-roll-inner]'))
+    // Lando feel: ~0.4s power3.out, ~0.03s left→right stagger; overwrite so a fast
+    // enter→leave flip retargets the same tween instead of stacking conflicts.
+    const roll = (yPercent: number) =>
+      gsap.to(inners, { yPercent, duration: 0.4, ease: 'power3.out', stagger: 0.03, overwrite: true })
+
+    const enter = () => roll(-100)
+    const leave = () => roll(0)
+    el.addEventListener('pointerenter', enter)
+    el.addEventListener('pointerleave', leave)
+    return () => {
+      el.removeEventListener('pointerenter', enter)
+      el.removeEventListener('pointerleave', leave)
+      gsap.killTweensOf(inners)
+    }
+  }, [])
+
+  return (
+    <Link
+      ref={linkRef}
+      to={to}
+      onClick={onClose}
+      data-cursor
+      data-line
+      activeProps={{ className: 'is-active text-papaya' }}
+      // Stylized SBB Papaya (font-signature) for the big words — the face is
+      // angular and runs wide, so the clamp tops out lower than the Archivo
+      // version and nowrap guards the longest labels ("ON TRACK"/"OFF TRACK")
+      // against breaking to two lines (also keeps the char run on one row).
+      className="btn-hazard group/link relative block w-fit whitespace-nowrap font-signature text-[clamp(2.25rem,6.5vw,5rem)] uppercase leading-[0.95] tracking-[0.005em] text-ink transition-colors duration-300 ease-out will-change-transform hover:text-papaya"
+    >
+      {toChars(label).map((char, i) => (
+        // Per-char clipping window; the inner holds two stacked copies so the
+        // roll swaps top→duplicate without ever showing empty space.
+        <span
+          // index key is stable: labels are static and never reorder.
+          key={i}
+          aria-hidden
+          // leading-[1.1] gives the tall SBB Papaya caps headroom so the
+          // per-char clip never shaves them; the duplicate's top-full offset and
+          // the -100% roll both key off THIS same line-height, so they stay
+          // exactly paired regardless of the value.
+          className="inline-block overflow-hidden align-bottom leading-[1.1]"
+        >
+          <span data-roll-inner className="relative inline-block will-change-transform">
+            {char}
+            {/* duplicate parked one line below, rolls up into place on hover */}
+            <span aria-hidden className="absolute left-0 top-full">
+              {char}
+            </span>
+          </span>
+        </span>
+      ))}
+      {/* Screen-reader label: the per-char spans above are aria-hidden so AT reads
+          the clean word once instead of letter-by-letter. */}
+      <span className="sr-only">{label}</span>
+    </Link>
+  )
+}
 
 // Left-panel collage: grayscale stills that tint papaya on hover. Three frames
 // in an asymmetric stack so the visual side never reads as a flat photo block.
@@ -119,14 +217,7 @@ export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
 
         {/* top bar: wordmark + close */}
         <header data-corner className="relative flex items-center justify-between px-6 py-5 sm:px-10">
-          <span className="flex items-center gap-3">
-            <span className="flex h-7 w-7 items-center justify-center border border-papaya/70 text-papaya">
-              <BrandLogo className="h-4 w-4" />
-            </span>
-            <span className="font-display text-sm font-bold uppercase tracking-[0.03em] text-ink">
-              {firstNames} <span className="text-papaya">{lastName}</span>
-            </span>
-          </span>
+          <BrandLogo className="h-6 w-auto sm:h-7" />
           <button
             type="button"
             onClick={onClose}
@@ -168,24 +259,11 @@ export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
           {/* RIGHT — stacked big nav links */}
           <nav className="flex flex-col justify-center gap-1 px-6 sm:px-10 lg:pr-16">
             {menuLinks.map((l) => (
-              // overflow-hidden mask; inner span slides up out of it on open.
+              // overflow-hidden mask; the <Link> slides up out of it on open.
               // Generous vertical padding so the tall, angular SBB Papaya caps
               // (and the yPercent:110 descender clearance) never shear at the edge.
               <span key={l.href} className="block overflow-hidden py-[0.18em]">
-                <Link
-                  to={l.href}
-                  onClick={onClose}
-                  data-cursor
-                  data-line
-                  activeProps={{ className: 'is-active text-papaya' }}
-                  // Stylized SBB Papaya (font-signature) for the big words —
-                  // the face is angular and runs wide, so the clamp tops out
-                  // lower than the Archivo version and nowrap guards the longest
-                  // labels ("ON TRACK"/"OFF TRACK") against breaking to two lines.
-                  className="btn-hazard group/link relative block w-fit whitespace-nowrap font-signature text-[clamp(2.25rem,6.5vw,5rem)] uppercase leading-[0.95] tracking-[0.005em] text-ink transition-colors duration-300 ease-out will-change-transform hover:text-papaya"
-                >
-                  {l.label}
-                </Link>
+                <RollingLink to={l.href} label={l.label} onClose={onClose} />
               </span>
             ))}
           </nav>
