@@ -28,7 +28,7 @@ export function PitLaneStub({
         <Link
           to="/"
           data-cursor
-          className="mt-9 border border-line px-6 py-3 font-mono text-[0.72rem] uppercase tracking-[0.18em] text-ink transition-colors duration-300 hover:border-papaya hover:text-papaya"
+          className="mt-9 clip-chamfer btn-hazard bg-surface px-6 py-3 font-mono text-[0.72rem] uppercase tracking-[0.18em] text-ink transition-colors duration-300 hover:bg-line"
         >
           Back home
         </Link>

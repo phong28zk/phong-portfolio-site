@@ -97,6 +97,31 @@
     color: transparent;
     -webkit-text-stroke: 1.5px color-mix(in oklab, var(--color-silver) 35%, transparent);
   }
+  /* McLaren angular button: two opposite corners sliced (top-left + bottom-right). */
+  .clip-chamfer {
+    clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
+  }
+  /* Racing hazard underline (orange/black diagonal) that wipes in on hover/active. */
+  .btn-hazard {
+    position: relative;
+  }
+  .btn-hazard::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background-image: repeating-linear-gradient(-45deg, var(--color-papaya) 0 6px, #0a0c10 6px 12px);
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.32s var(--ease-out-quart);
+  }
+  .btn-hazard:hover::after,
+  .btn-hazard.is-active::after {
+    transform: scaleX(1);
+  }
+
   /* Diagonal pit-garage hatch for the empty side margins (industrial / F1). */
   .gutter-hatch {
     background-image: repeating-linear-gradient(

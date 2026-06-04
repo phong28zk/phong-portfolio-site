@@ -44,7 +44,10 @@ export function RaceHero() {
             <h1 className="font-signature uppercase leading-[1.02] tracking-[0.02em] text-ink">
               {driver.nameLines.map((line) => (
                 <span key={line} className="reveal-mask block">
-                  <span data-hero-line className="reveal-line block text-[clamp(2.9rem,8.4vw,6.4rem)]">
+                  <span
+                    data-hero-line
+                    className={`reveal-line block text-[clamp(2.9rem,8.4vw,6.4rem)] ${line === 'PHONG' ? 'text-papaya' : ''}`}
+                  >
                     {line}
                   </span>
                 </span>
@@ -67,7 +70,7 @@ export function RaceHero() {
               <Link
                 to="/on-track"
                 data-cursor
-                className="group inline-flex items-center gap-2 bg-papaya px-6 py-3.5 font-mono text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-ink-pit transition-colors duration-300 hover:bg-papaya-hi"
+                className="group clip-chamfer btn-hazard inline-flex items-center gap-2 bg-papaya px-6 py-3.5 font-mono text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-ink-pit transition-colors duration-300 hover:bg-papaya-hi"
               >
                 View featured products
                 <span aria-hidden className="transition-transform duration-300 group-hover:translate-x-1">&rarr;</span>
@@ -75,7 +78,7 @@ export function RaceHero() {
               <a
                 href={`mailto:${driver.email}`}
                 data-cursor
-                className="inline-flex items-center gap-2 border border-line px-6 py-3.5 font-mono text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-ink transition-colors duration-300 hover:border-papaya hover:text-papaya"
+                className="clip-chamfer btn-hazard inline-flex items-center gap-2 bg-surface px-6 py-3.5 font-mono text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-ink transition-colors duration-300 hover:bg-line"
               >
                 Get in touch
               </a>

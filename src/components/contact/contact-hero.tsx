@@ -52,7 +52,7 @@ export function ContactHero() {
         <a
           href={`mailto:${driver.email}`}
           data-cursor
-          className="inline-flex items-center gap-2 bg-papaya px-6 py-3.5 font-mono text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-ink-pit transition-colors duration-300 hover:bg-papaya-hi"
+          className="clip-chamfer btn-hazard inline-flex items-center gap-2 bg-papaya px-6 py-3.5 font-mono text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-ink-pit transition-colors duration-300 hover:bg-papaya-hi"
         >
           Send an email
           <span aria-hidden>&rarr;</span>
@@ -61,7 +61,7 @@ export function ContactHero() {
           type="button"
           onClick={copy}
           data-cursor
-          className="inline-flex items-center gap-2 border border-line px-6 py-3.5 font-mono text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-ink transition-colors duration-300 hover:border-papaya hover:text-papaya"
+          className="clip-chamfer btn-hazard inline-flex items-center gap-2 bg-surface px-6 py-3.5 font-mono text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-ink transition-colors duration-300 hover:bg-line"
         >
           {copied ? 'Copied' : 'Copy address'}
         </button>
