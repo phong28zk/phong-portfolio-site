@@ -58,10 +58,10 @@ export function SiteNav() {
             className="btn-hazard group flex items-center gap-3 p-1 font-mono text-[0.72rem] uppercase tracking-[0.2em] text-muted transition-colors duration-200 hover:text-ink"
           >
             <span>Menu</span>
-            <span aria-hidden className="flex flex-col items-end gap-[5px]">
+            <span aria-hidden className="flex h-5 w-6 flex-col items-center justify-center gap-[5px]">
               <span className="h-[2px] w-6 bg-ink transition-colors group-hover:bg-papaya" />
               <span className="h-[2px] w-6 bg-ink transition-colors group-hover:bg-papaya" />
-              <span className="h-[2px] w-4 bg-papaya" />
+              <span className="h-[2px] w-6 bg-papaya" />
             </span>
           </button>
         </nav>

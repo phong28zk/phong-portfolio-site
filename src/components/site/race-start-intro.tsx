@@ -10,6 +10,27 @@ const MESH_OFF =
 const MESH_ON =
   'radial-gradient(circle, rgba(120,0,0,0.65) 1.1px, transparent 1.5px)'
 
+const INTRO_PLAYED_KEY = 'rs-played'
+let introPlayedInRuntime = false
+
+function hasPlayedIntro() {
+  if (introPlayedInRuntime) return true
+  try {
+    return sessionStorage.getItem(INTRO_PLAYED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function markIntroPlayed() {
+  introPlayedInRuntime = true
+  try {
+    sessionStorage.setItem(INTRO_PLAYED_KEY, '1')
+  } catch {
+    /* storage blocked — runtime guard still prevents SPA remount replays */
+  }
+}
+
 /**
  * Cinematic F1 race-start intro, shown once per session on first load. Five
  * black light pods (two LED lamps each) illuminate red one column at a time at
@@ -21,34 +42,40 @@ export function RaceStartIntro() {
   const rootRef = useRef<HTMLDivElement>(null)
   const [done, setDone] = useState(false)
 
+  const skipIntro = () => {
+    markIntroPlayed()
+    setDone(true)
+  }
+
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    let played = false
-    try {
-      played = sessionStorage.getItem('rs-played') === '1'
-    } catch {
-      /* storage blocked — just play it */
-    }
-    if (reduced || played) {
+    if (reduced || hasPlayedIntro()) {
       setDone(true)
       return
     }
-    try {
-      sessionStorage.setItem('rs-played', '1')
-    } catch {
-      /* ignore */
-    }
+
     const root = rootRef.current
-    if (!root) return
+    if (!root) {
+      setDone(true)
+      return
+    }
+
     const q = gsap.utils.selector(root)
     const lamps = q('[data-on]')
     const go = q('[data-go]')
     const gantry = q('[data-gantry]')
 
-    const tl = gsap.timeline({ onComplete: () => setDone(true) })
-    tl.set(lamps, { autoAlpha: 0 })
-      .set(go, { autoAlpha: 0, scale: 0.92, y: 18 })
-      .from(gantry, { autoAlpha: 0, y: -24, duration: 0.55, ease: 'power2.out' }, 0)
+    gsap.set(root, { autoAlpha: 1, yPercent: 0 })
+    gsap.set(lamps, { autoAlpha: 0 })
+    gsap.set(go, { autoAlpha: 0, scale: 0.98, y: 16 })
+    gsap.set(gantry, { autoAlpha: 0, scale: 1, y: -24 })
+
+    let frameId = 0
+    const tl = gsap.timeline({
+      paused: true,
+      onComplete: () => setDone(true),
+    })
+    tl.to(gantry, { autoAlpha: 1, y: 0, duration: 0.55, ease: 'power2.out' }, 0)
     // lights come on, one column every ~0.5s — deliberate, not rushed
     COLUMNS.forEach((c) => {
       tl.to(q(`[data-col="${c}"]`), { autoAlpha: 1, duration: 0.2, ease: 'power2.out' }, 0.7 + c * 0.5)
@@ -59,7 +86,13 @@ export function RaceStartIntro() {
       .to(gantry, { scale: 1.12, autoAlpha: 0, duration: 0.6, ease: 'power2.in' }, '+=0.5')
       .to(root, { yPercent: -100, duration: 0.7, ease: 'expo.inOut' }, '<0.12')
 
+    frameId = window.requestAnimationFrame(() => {
+      markIntroPlayed()
+      tl.play(0)
+    })
+
     return () => {
+      window.cancelAnimationFrame(frameId)
       tl.kill()
     }
   }, [])
@@ -69,7 +102,7 @@ export function RaceStartIntro() {
   return (
     <div
       ref={rootRef}
-      onClick={() => setDone(true)}
+      onClick={skipIntro}
       className="fixed inset-0 flex cursor-pointer flex-col items-center justify-center gap-12 overflow-hidden bg-bg"
       style={{ zIndex: 90 }}
     >
@@ -120,7 +153,7 @@ export function RaceStartIntro() {
       </div>
 
       {/* the line — appears as the lights go out */}
-      <div data-go className="relative z-[2] flex flex-col items-center gap-2 text-center opacity-0">
+      <div data-go className="relative z-[2] flex flex-col items-center gap-2 text-center opacity-0 will-change-transform">
         <span className="font-signature text-[clamp(2.2rem,8.5vw,5.5rem)] uppercase leading-none tracking-[0.02em] text-papaya drop-shadow-[0_0_34px_rgba(255,128,0,0.55)]">
           It&rsquo;s Lights Out
         </span>

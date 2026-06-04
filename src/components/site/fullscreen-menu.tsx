@@ -111,14 +111,6 @@ function RollingLink({ to, label, onClose }: RollingLinkProps) {
   )
 }
 
-// Left-panel collage: grayscale stills that tint papaya on hover. Three frames
-// in an asymmetric stack so the visual side never reads as a flat photo block.
-const collage = [
-  { src: '/media/phong-portrait-duotone.webp', alt: 'Portrait, duotone', span: 'row-span-2' },
-  { src: '/media/mclaren-car.webp', alt: 'McLaren car', span: '' },
-  { src: '/media/phong-portrait-cutout.webp', alt: 'Portrait, cut-out', span: '' },
-]
-
 type FullscreenMenuProps = {
   open: boolean
   onClose: () => void
@@ -128,7 +120,7 @@ type FullscreenMenuProps = {
  * Full-screen navigation overlay (landonorris.com spirit, McLaren-papaya theme),
  * used on BOTH desktop and mobile. Anthracite panel + faint telemetry grid +
  * papaya top hairline. On open the panel curtains down (clip-path) and the big
- * Archivo links stagger up out of an overflow mask; close reverses it.
+ * SBB Papaya links stagger up out of an overflow mask; close reverses it.
  *
  * Robustness lives in the parent <SiteNav>: body-scroll-lock, Escape-to-close,
  * close-on-link-click, and the overlay being fully `invisible` when closed. This
@@ -152,7 +144,6 @@ export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
     const q = gsap.utils.selector(root)
     const panel = q('[data-panel]')
     const lines = q('[data-line]') // inner <span> riding inside each mask
-    const imgs = q('[data-collage]')
     const corners = q('[data-corner]')
 
     tlRef.current?.kill()
@@ -161,25 +152,23 @@ export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
     // no stagger. The parent's `invisible` class still gates pointer/visibility.
     if (reduced) {
       gsap.set(panel, { clipPath: 'inset(0 0 0% 0)' })
-      gsap.set([lines, imgs, corners], { yPercent: 0, opacity: 1, scale: 1 })
+      gsap.set([lines, corners], { yPercent: 0, opacity: 1 })
       return
     }
 
     if (open) {
       hasOpened.current = true
       // Curtain the panel down top→bottom, then slide the link lines up out of
-      // their masks (overlapping the curtain), scale-in the collage, fade corners.
+      // their masks (overlapping the curtain), then fade the frame content.
       const tl = gsap.timeline()
       tlRef.current = tl
       // 110 (not 100) so descenders clear the mask edge; lines start their rise
       // ~0.2s into the curtain so the reveal reads as "after the panel arrives".
       tl.set(panel, { clipPath: 'inset(0 0 100% 0)' })
         .set(lines, { yPercent: 110 })
-        .set([imgs, corners], { opacity: 0 })
+        .set(corners, { opacity: 0 })
         .to(panel, { clipPath: 'inset(0 0 0% 0)', duration: 0.55, ease: 'power4.out' })
         .to(lines, { yPercent: 0, duration: 0.9, ease: 'expo.out', stagger: 0.08 }, '-=0.35')
-        .from(imgs, { scale: 1.08, duration: 0.6, stagger: 0.06, ease: 'power3.out' }, '<')
-        .to(imgs, { opacity: 1, duration: 0.5, ease: 'power2.out' }, '<')
         .to(corners, { opacity: 1, duration: 0.35, ease: 'power2.out' }, '-=0.2')
     } else if (hasOpened.current) {
       // Reverse curtain: links slide up out of the masks (opposite direction
@@ -188,7 +177,7 @@ export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
       const tl = gsap.timeline()
       tlRef.current = tl
       tl.to(lines, { yPercent: -110, duration: 0.5, ease: 'power4.in', stagger: 0.04 })
-        .to([imgs, corners], { opacity: 0, duration: 0.2, ease: 'power2.in' }, '<')
+        .to(corners, { opacity: 0, duration: 0.2, ease: 'power2.in' }, '<')
         .to(panel, { clipPath: 'inset(0 0 100% 0)', duration: 0.4, ease: 'power3.in' }, '-=0.25')
     }
 
@@ -229,35 +218,9 @@ export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
           </button>
         </header>
 
-        {/* body: split (visual | links) on lg+, links-only centered on mobile */}
-        <div className="relative grid flex-1 grid-cols-1 lg:grid-cols-2">
-          {/* LEFT — visual collage, lg+ only */}
-          <div className="hidden p-6 sm:p-10 lg:block">
-            <div className="grid h-full grid-cols-2 grid-rows-2 gap-3">
-              {collage.map((img) => (
-                <div
-                  key={img.src}
-                  className={`group clip-chamfer relative overflow-hidden border border-line/60 ${img.span}`}
-                >
-                  <img
-                    data-collage
-                    src={img.src}
-                    alt={img.alt}
-                    loading="lazy"
-                    className="h-full w-full object-cover grayscale transition duration-500 ease-out will-change-transform group-hover:grayscale-0 group-hover:scale-[1.04]"
-                  />
-                  {/* papaya wash that fades up on hover for the tint feel */}
-                  <span
-                    aria-hidden
-                    className="pointer-events-none absolute inset-0 bg-papaya/20 opacity-0 mix-blend-overlay transition-opacity duration-500 group-hover:opacity-100"
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* RIGHT — stacked big nav links */}
-          <nav className="flex flex-col justify-center gap-1 px-6 sm:px-10 lg:pr-16">
+        {/* body: clean type-led menu, no image collage */}
+        <div className="relative flex flex-1 items-center justify-center px-6 sm:px-10">
+          <nav className="flex w-full max-w-[54rem] flex-col justify-center gap-1">
             {menuLinks.map((l) => (
               // overflow-hidden mask; the <Link> slides up out of it on open.
               // Generous vertical padding so the tall, angular SBB Papaya caps

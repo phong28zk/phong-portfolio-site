@@ -3,6 +3,19 @@ import gsap from 'gsap'
 import { useRouter } from '@tanstack/react-router'
 import { driver } from '../../content/driver'
 
+// Convex hull of the TNP28 logo alpha, normalised to its 1079×238 box (0..1).
+// A convex polygon is the one shape that, scaled from an interior point, clears
+// the whole viewport — letterforms / the raw logo strokes never can (their
+// counters, the open letter bottoms and the screen corners stay filled and only
+// magnify with scale). This hull is the logo's "zone": an angular slanted banner
+// that reads as the brand silhouette and swallows the screen cleanly.
+const LOGO_ASPECT = 238 / 1079
+const LOGO_HULL: ReadonlyArray<readonly [number, number]> = [
+  [0, 0.2059], [0.0046, 0.1807], [0.0371, 0.0084], [0.0389, 0],
+  [0.7071, 0], [0.9805, 0.416], [0.9991, 0.5462], [0.9296, 0.9244],
+  [0.9184, 0.9832], [0.9166, 0.9916], [0.9129, 0.9958], [0.0315, 0.9958],
+]
+
 /**
  * Pit-stop wipe between routes. On navigation an anthracite curtain sweeps up,
  * then a pit-stop beat plays inside it:
@@ -11,18 +24,16 @@ import { driver } from '../../content/driver'
  *   - the cut-out McLaren dives into the box (top-right) sitting a touch low so
  *     the 28 reads, holds for the stop, then launches out nose-first to
  *     bottom-left while papaya smoke billows from its rear (upper-right),
- *   - after it clears, the verdict lands as ONE element: a papaya knockout panel
- *     with the two words — line 1 `PERFECT`/`GOOD` (from the stop time), line 2
- *     `PITSTOP` — punched out as transparent holes (a single SVG mask). It pops
- *     in over the dark pit panel, so the holes read as crisp DARK words on
- *     papaya — the "solid" beat. The words never move/resize after this.
- *   - the reveal is a seamless backdrop swap, no colour flip: the dark pit panel
- *     fades out behind the papaya knockout, so the same holes now show the NEW
- *     PAGE (mounted further behind on a lower z) — the words read as transparent
- *     windows. Then the whole papaya knockout fades out uniformly (with a tiny
- *     scale "jump" for the pop), revealing the page cleanly — no sliding curtain,
- *     no flat-colour flash, because a uniform autoAlpha fade never parks a solid
- *     papaya glyph-gap centre-screen the way a giant scale-up would.
+ *   - the brand sign-off then lands: a papaya panel with the TNP28 logo. It pops
+ *     in with the real black logo on top for a short solid beat; that layer then
+ *     hides so the logo strokes become transparent windows (the new page peeks
+ *     through the mark).
+ *   - the reveal: a SOLID convex banner — the logo's hull — grows from the exact
+ *     viewport centre and swallows the whole papaya, so the NEW PAGE (mounted on
+ *     a lower z, behind) is revealed cleanly at 100%. A convex hull is used
+ *     because the logo's own strokes can never clear the orange (their negative
+ *     space + the corners only magnify with scale); a convex shape scaled from an
+ *     interior point covers everything the instant it passes the corners.
  * The car sits on a higher z-layer than the number, overlapping it at centre.
  * Driven by onBeforeNavigate. No-op under reduced motion; never on first load.
  */
@@ -36,21 +47,20 @@ export function RouteTransition() {
   // holes for the "solid" beat; once it fades, the new page (lower z, mounted
   // behind) shows through instead — a seamless backdrop swap.
   const knockoutRef = useRef<HTMLDivElement>(null)
-  // The text group inside the SVG mask — given a small punchy scale "jump" for
-  // the reveal pop (NOT scaled to giant size, which would flash flat papaya).
-  const koGroupRef = useRef<SVGGElement>(null)
-  // The first verdict word in the mask, set per-navigation to PERFECT / GOOD.
-  const koVerdictRef = useRef<SVGTextElement>(null)
+  // The convex banner polygon inside the SVG mask. It starts collapsed (scale 0)
+  // and grows from the viewport centre to swallow the panel for the reveal.
+  const koGroupRef = useRef<SVGPolygonElement>(null)
+  // Real black logo that sits over the papaya panel for the short "solid" beat.
+  const solidLogoRef = useRef<SVGImageElement>(null)
   // Holds the in-flight timeline so a rapid re-navigation can kill it before
   // starting a new one — guarantees no layer ever gets stranded visible.
   const tlRef = useRef<gsap.core.Timeline | null>(null)
 
   // Actual viewport pixel dimensions drive the SVG viewBox so 1 user-unit = 1 px.
   // This eliminates `preserveAspectRatio="slice"` distortion on narrow portrait
-  // phones where the old 100×100 unit-box scaled glyphs to full-bleed and clipped.
-  // Lazy initialiser reads window immediately on the client so the SVG is present
-  // in the first render — the GSAP effect (which runs after render) sees attached
-  // refs. On SSR `window` is undefined → falls back to 0,0 (nothing visible).
+  // phones. Lazy initialiser reads window immediately on the client so the SVG is
+  // present in the first render — the GSAP effect (which runs after render) sees
+  // attached refs. On SSR `window` is undefined → falls back to 0,0 (nothing).
   const [vp, setVp] = useState<{ w: number; h: number }>(() =>
     typeof window !== 'undefined'
       ? { w: window.innerWidth, h: window.innerHeight }
@@ -70,8 +80,8 @@ export function RouteTransition() {
     const car = carRef.current
     const knockout = knockoutRef.current
     const koGroup = koGroupRef.current
-    const koVerdict = koVerdictRef.current
-    if (!panel || !number || !car || !knockout || !koGroup || !koVerdict) return
+    const solidLogo = solidLogoRef.current
+    if (!panel || !number || !car || !knockout || !koGroup || !solidLogo) return
 
     const q = gsap.utils.selector(panel)
     const smoke = q('[data-smoke]')
@@ -85,15 +95,19 @@ export function RouteTransition() {
       // rapid re-navigation can interrupt mid-flight, so this is the invariant
       // that prevents either surface from being left stuck over the page.
       tlRef.current?.kill()
-      gsap.killTweensOf([panel, number, car, header, knockout, koGroup, ...smoke, ...smokeExit])
+      gsap.killTweensOf([panel, number, car, header, knockout, koGroup, solidLogo, ...smoke, ...smokeExit])
+      // Banner geometry from real px: a hull box this wide, centred, plus the
+      // scale that grows it past the screen corners (+margin) for a 100% clear.
+      const cx = window.innerWidth / 2
+      const cy = window.innerHeight / 2
+      const bannerH = Math.min(window.innerWidth * 0.6, 760) * LOGO_ASPECT
+      const swallowScale = (Math.hypot(window.innerWidth, window.innerHeight) / bannerH) * 1.6
       gsap.set(panel, { autoAlpha: 0, yPercent: 100 })
       gsap.set(knockout, { autoAlpha: 0, scale: 1 })
-      gsap.set(koGroup, { scale: 1 })
-      // A believable F1 stop time, fresh each navigation. Under ~2.2s reads as
-      // a flawless stop; otherwise still a solid one.
+      gsap.set(koGroup, { scale: 0, svgOrigin: `${cx} ${cy}` })
+      gsap.set(solidLogo, { autoAlpha: 0 })
+      // A believable F1 stop time, fresh each navigation, drives the stopwatch.
       const stop = 2 + Math.random() * 0.5
-      const word = stop < 2.2 ? 'PERFECT' : 'GOOD'
-      koVerdict.textContent = word
       const counter = { v: 0 }
       const renderTime = () => {
         if (timer) timer.textContent = `${counter.v.toFixed(2)}s`
@@ -102,7 +116,7 @@ export function RouteTransition() {
 
       tlRef.current = gsap
         // If interrupted, force EVERY full-screen layer hidden so none linger.
-        .timeline({ onInterrupt: () => gsap.set([panel, knockout], { autoAlpha: 0 }) })
+        .timeline({ onInterrupt: () => gsap.set([panel, knockout, solidLogo], { autoAlpha: 0 }) })
         .set(panel, { autoAlpha: 1, yPercent: 100 })
         .set(header, { autoAlpha: 0, y: -16 })
         .set(number, { autoAlpha: 0, yPercent: 90, scale: 0.92 })
@@ -120,15 +134,16 @@ export function RouteTransition() {
         .to(smoke, { autoAlpha: 0.4, scale: 1, duration: 0.5, ease: 'power2.out', stagger: 0.06 }, 0.5)
         // the stop — a small jack settle while the clock runs
         .to(car, { y: '9.4vh', duration: 0.14, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 0.82)
-        // launch out — nose-first to bottom-left; smoke burst off the rear
-        .to(car, { x: '-58vw', y: '56vh', scale: 0.8, filter: 'blur(16px)', autoAlpha: 0, duration: 0.42, ease: 'power2.in' }, 1.25)
+        // launch out — explosive F1 launch nose-first to bottom-left.
+        // expo.in slams acceleration hard; exits well off-screen before fading;
+        // near-1 scale (a launching car doesn't shrink — shrink kills launch read);
+        // heavy blur for speed streak; rotation adds kinetic energy.
+        .to(car, { x: '-82vw', y: '72vh', scale: 0.95, rotation: -4, filter: 'blur(26px)', autoAlpha: 0, duration: 0.36, ease: 'expo.in' }, 1.25)
         .to(number, { autoAlpha: 0, yPercent: -30, duration: 0.4, ease: 'power2.in' }, 1.32)
         .to(smoke, { autoAlpha: 0.55, scale: 1.7, duration: 0.5, ease: 'power1.out' }, 1.25)
         .to(smokeExit, { autoAlpha: 0.75, scale: 1.3, duration: 0.5, ease: 'power2.out', stagger: 0.08 }, 1.3)
-        // car has cleared (~1.67). The verdict lands as ONE element — the papaya
-        // knockout pops in OVER the still-present dark panel, so its holes read
-        // as crisp dark words on papaya (the "solid" beat). A soft scale/alpha
-        // pop, no size-jump, no crossfade with a second layer.
+        // car has cleared (~1.67). The brand sign-off lands — the papaya panel
+        // pops in with the real black TNP28 on top (the "solid" beat).
         .to(header, { autoAlpha: 0, y: -10, duration: 0.22, ease: 'power2.in' }, 1.7)
         .fromTo(
           knockout,
@@ -136,22 +151,34 @@ export function RouteTransition() {
           { autoAlpha: 1, scale: 1, duration: 0.46, ease: 'expo.out' },
           1.78,
         )
+        .fromTo(
+          solidLogo,
+          { autoAlpha: 0 },
+          { autoAlpha: 1, duration: 0.2, ease: 'power2.out' },
+          1.84,
+        )
         .to([...smoke, ...smokeExit], { autoAlpha: 0, scale: 2, duration: 0.5, ease: 'power1.out' }, 1.8)
-        // backdrop swap: fade the dark pit panel out behind the papaya knockout.
-        // The holes were showing the dark panel; now they show the NEW PAGE
-        // (mounted behind on a lower z). Same words, no move/resize — they simply
-        // turn from dark words into transparent windows. Seamless.
-        .to(panel, { autoAlpha: 0, duration: 0.4, ease: 'power2.inOut' }, 2.4)
-        // jump-out + reveal: a punchy but contained scale "jump" on the text
-        // group for the pop, while the whole papaya panel fades out uniformly to
-        // reveal the page. The uniform fade (not a giant glyph scale-up) means
-        // zero flat-colour flash; the gentle panel scale-up adds depth.
-        .to(koGroup, { scale: 1.28, duration: 0.5, ease: 'back.out(2.2)' }, 2.78)
-        .to(knockout, { scale: 1.06, duration: 0.58, ease: 'expo.inOut' }, 2.78)
-        .to(knockout, { autoAlpha: 0, duration: 0.56, ease: 'power2.inOut' }, 2.84)
-        // final guaranteed-hidden state for every full-screen layer
-        .set([panel, knockout], { autoAlpha: 0 })
-        .set([knockout, koGroup], { scale: 1 })
+        // hide the solid logo → the mask's TNP28 strokes become transparent
+        // windows (the new page peeks through the mark).
+        .to(solidLogo, { autoAlpha: 0, duration: 0.12, ease: 'power1.out' }, 2.5)
+        .to(panel, { autoAlpha: 0, duration: 0.32, ease: 'power2.inOut' }, 2.52)
+        // SWALLOW: the convex banner hull grows from the viewport centre. Being
+        // convex with the origin inside it, it clears 100% — no orange bays like
+        // the letterforms / raw logo strokes leave.
+        .to(koGroup, {
+          scale: swallowScale,
+          svgOrigin: `${cx} ${cy}`,
+          duration: 0.72,
+          ease: 'power2.inOut',
+        }, 2.72)
+        // banner has swallowed the screen — page already fully shown; a short
+        // fade clears the now-invisible surface cleanly.
+        .to(knockout, { autoAlpha: 0, duration: 0.18, ease: 'power1.out' }, 3.42)
+        // final guaranteed-hidden state for every full-screen layer + reset the
+        // banner to collapsed so the next navigation starts clean.
+        .set([panel, knockout, solidLogo], { autoAlpha: 0 })
+        .set(knockout, { scale: 1 })
+        .set(koGroup, { scale: 0 })
     }
 
     return router.subscribe('onBeforeNavigate', play)
@@ -238,18 +265,15 @@ export function RouteTransition() {
       </span>
     </div>
 
-    {/* Knockout reveal layer — the ONE verdict element. A papaya panel with the
-        two words punched out as transparent holes (a single SVG mask). It pops
-        in OVER the dark pit panel (rendered later in DOM, so it stacks on top at
-        the same z) — the holes show the dark panel → crisp dark words on papaya.
-        Once the dark panel fades, the holes show the new page (lower z, mounted
-        behind) → the same words become transparent windows. The whole panel then
-        fades out uniformly to reveal the page. Hidden until the timeline pops it
-        in; never moves/resizes during the backdrop swap.
+    {/* Brand-banner reveal layer. A papaya panel with the TNP28 logo: the real
+        black logo pops in on top for the solid beat, then hides so the mask's
+        logo strokes read as transparent windows (page through the mark). A convex
+        banner — the logo's hull — then grows from centre to swallow the panel,
+        revealing the page cleanly at 100% (the strokes alone can't: their
+        negative space + corners stay filled at any scale).
 
         viewBox = actual viewport px so 1 user-unit = 1 px — no slice distortion.
-        Font size computed from real px dimensions, capped so text stays within
-        ~78% viewport width with margin on every breakpoint (phone → desktop). */}
+        Logo box ~60% viewport width (capped 760px), centred, on every breakpoint. */}
     <div
       ref={knockoutRef}
       aria-hidden
@@ -258,66 +282,47 @@ export function RouteTransition() {
     >
       {vp.w > 0 && (() => {
         const { w, h } = vp
-        // Base font size from viewport fractions: 12% of width, 16% of height.
-        // Cap by width: "PITSTOP" (7 glyphs) must fit within 78% of the viewport
-        // with padding — empirical glyph-width factor ~4.2 for this display font.
-        const fsRaw = Math.min(w * 0.12, h * 0.16)
-        const fsCappedByWidth = (w * 0.78) / 4.2
-        const fs = Math.min(fsRaw, fsCappedByWidth)
-        // Line gap: half a line-height between the two baselines keeps the block
-        // visually centred — ~56% of font size feels balanced for all-caps.
-        const lineGap = fs * 0.56
+        const bw = Math.min(w * 0.6, 760)
+        const bh = bw * LOGO_ASPECT
+        const x0 = w / 2 - bw / 2
+        const y0 = h / 2 - bh / 2
+        // Hull points mapped from the normalised logo box into viewport px.
+        const poly = LOGO_HULL.map(([nx, ny]) => `${(x0 + nx * bw).toFixed(2)},${(y0 + ny * bh).toFixed(2)}`).join(' ')
         return (
           <svg
             width="100%"
             height="100%"
             viewBox={`0 0 ${w} ${h}`}
-            // With an exact-pixel viewBox preserveAspectRatio is a no-op, but
-            // "xMidYMid meet" is explicit defensive intent: never crop content.
             preserveAspectRatio="xMidYMid meet"
           >
             <defs>
               {/* white = papaya panel shows; black = transparent hole (backdrop shows) */}
               <mask id="route-knockout" maskUnits="userSpaceOnUse" x="0" y="0" width={w} height={h}>
                 <rect x="0" y="0" width={w} height={h} fill="#fff" />
-                <g
-                  ref={koGroupRef}
-                  fill="#000"
-                  textAnchor="middle"
-                  style={{
-                    // var() resolves reliably in the style prop (not as an SVG
-                    // presentation attribute), matching the rest of the codebase.
-                    fontFamily: 'var(--font-signature)',
-                    // Computed in px from real viewport dimensions (see above) so
-                    // font size is proportional and contained on every breakpoint.
-                    fontSize: `${fs}px`,
-                    // The reveal scale "jump" stays centred on the glyph block,
-                    // not the SVG's top-left origin — the standard SVG pitfall.
-                    transformBox: 'fill-box',
-                    transformOrigin: '50% 50%',
-                  }}
-                >
-                  {/* Two lines centred on the viewport mid-point, separated by
-                      lineGap above/below so the block reads as a tight pair. */}
-                  <text
-                    ref={koVerdictRef}
-                    x={w / 2}
-                    y={h / 2 - lineGap}
-                    dominantBaseline="central"
-                  >
-                    PERFECT
-                  </text>
-                  <text
-                    x={w / 2}
-                    y={h / 2 + lineGap}
-                    dominantBaseline="central"
-                  >
-                    PITSTOP
-                  </text>
-                </g>
+                {/* detailed TNP28 strokes → transparent windows (brand read on the beat) */}
+                <image
+                  href="/media/tnp28-logo-black.png"
+                  x={x0}
+                  y={y0}
+                  width={bw}
+                  height={bh}
+                  preserveAspectRatio="none"
+                />
+                {/* convex banner hull that grows from centre to swallow the panel */}
+                <polygon ref={koGroupRef} points={poly} fill="#000" />
               </mask>
             </defs>
             <rect x="0" y="0" width={w} height={h} fill="var(--color-papaya)" mask="url(#route-knockout)" />
+            {/* solid black TNP28 on top for the readable beat, then hidden */}
+            <image
+              ref={solidLogoRef}
+              href="/media/tnp28-logo-black.png"
+              x={x0}
+              y={y0}
+              width={bw}
+              height={bh}
+              preserveAspectRatio="none"
+            />
           </svg>
         )
       })()}
