@@ -10,7 +10,10 @@ export default defineConfig({
   plugins: [
     tsConfigPaths({ projects: ['./tsconfig.json'] }),
     tailwindcss(),
-    tanstackStart(),
+    // Static portfolio: prerender every route to HTML so it can ship as a plain
+    // static site (Cloudflare Pages) with no server runtime. Client hydrates for
+    // nav + the pit-stop route transition.
+    tanstackStart({ prerender: { enabled: true, crawlLinks: true } }),
     viteReact(),
   ],
 })
