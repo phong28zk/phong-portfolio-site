@@ -1,0 +1,137 @@
+/* Font faces first (CSS @import must precede other rules) */
+@import '@fontsource-variable/archivo';
+@import '@fontsource-variable/mona-sans';
+@import '@fontsource/geist-mono';
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'SBB Papaya';
+  src: url('/fonts/sbb-papaya.otf') format('opentype');
+  font-display: swap;
+}
+
+/*
+  McLaren MCL40-inspired developer portfolio identity.
+  Tokens mirror DESIGN.md. Papaya orange is accent + large type only, never small
+  body copy. Surfaces are neutral anthracite (cool, never green/warm) so the
+  single papaya accent carries the whole brand.
+*/
+@theme {
+  --color-bg: oklch(0.15 0.004 255);
+  --color-bg-2: oklch(0.185 0.005 255);
+  --color-surface: oklch(0.23 0.007 255);
+  --color-line: oklch(0.32 0.008 255);
+
+  --color-ink: oklch(0.97 0.002 255);
+  --color-muted: oklch(0.74 0.006 255);
+  --color-silver: oklch(0.83 0.005 255);
+
+  /* McLaren papaya — #FF8000 target. Accent + large type only. */
+  --color-papaya: oklch(0.75 0.19 50);
+  --color-papaya-hi: oklch(0.82 0.165 58);
+  --color-papaya-dim: oklch(0.56 0.12 50);
+
+  --color-pit: oklch(0.94 0.003 255);
+  --color-ink-pit: oklch(0.18 0.006 255);
+
+  --font-display: 'Archivo Variable', system-ui, sans-serif;
+  --font-sans: 'Mona Sans Variable', system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', monospace;
+  /* SBB Papaya: the stylized signature face. Reserved for oversized, short
+     statement titles (hero name, page H1 section words, the 28 livery glyph) —
+     never long phrases or body, where its angular forms hurt legibility. */
+  --font-signature: 'SBB Papaya', 'Archivo Variable', system-ui, sans-serif;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+/* z-index scale (semantic, no magic numbers) */
+:root {
+  --z-base: 0;
+  --z-grid: 1;
+  --z-content: 2;
+  --z-nav: 40;
+  --z-overlay: 50;
+  --z-cursor: 60;
+  --z-transition: 70;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    font-family: var(--font-sans);
+    font-synthesis-weight: none;
+    overflow-x: hidden;
+  }
+  ::selection {
+    background: var(--color-papaya);
+    color: var(--color-bg);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-papaya);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+  h1, h2, h3 {
+    text-wrap: balance;
+    font-family: var(--font-display);
+  }
+  p {
+    text-wrap: pretty;
+  }
+}
+
+@layer utilities {
+  /* Outlined display text (the giant 28 plate). Solid fallback if stroke unsupported. */
+  .text-stroke {
+    color: transparent;
+    -webkit-text-stroke: 1.5px var(--color-papaya-dim);
+  }
+  .text-stroke-silver {
+    color: transparent;
+    -webkit-text-stroke: 1.5px color-mix(in oklab, var(--color-silver) 35%, transparent);
+  }
+  /* Faint engineering grid behind the fold */
+  .bg-telemetry-grid {
+    background-image:
+      linear-gradient(color-mix(in oklab, var(--color-line) 55%, transparent) 1px, transparent 1px),
+      linear-gradient(90deg, color-mix(in oklab, var(--color-line) 55%, transparent) 1px, transparent 1px);
+    background-size: 64px 64px;
+  }
+  /* Reveal primitive: natural state is visible; JS sets the from-state at runtime. */
+  .reveal-line {
+    display: inline-block;
+    will-change: transform;
+  }
+  /* Vertical room so the tall, angular SBB Papaya caps are never clipped by the
+     overflow used for the line-reveal slide (tight line-height would shear them). */
+  .reveal-mask {
+    overflow: hidden;
+    padding-block: 0.18em;
+  }
+}
+
+/* Honour reduced motion: kill the cursor takeover + any decorative CSS motion. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .anim-pulse {
+    animation: none !important;
+  }
+}
+
+/* Status dot pulse (decorative, suppressed under reduced motion) */
+@keyframes petronas-pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.7); }
+}
+.anim-pulse {
+  animation: petronas-pulse 1.8s var(--ease-out-quart) infinite;
+}
