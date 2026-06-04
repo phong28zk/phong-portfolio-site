@@ -9,6 +9,7 @@ import { SmoothScroll } from '../components/site/smooth-scroll'
 import { MagneticCursor } from '../components/site/magnetic-cursor'
 import { SiteNav } from '../components/site/site-nav'
 import { RouteTransition } from '../components/site/route-transition'
+import { RaceStartIntro } from '../components/site/race-start-intro'
 
 export const Route = createRootRoute({
   head: () => ({
@@ -31,6 +32,7 @@ export const Route = createRootRoute({
 function RootComponent() {
   return (
     <RootDocument>
+      <RaceStartIntro />
       <MagneticCursor />
       <RouteTransition />
       <SiteNav />
