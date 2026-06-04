@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { useRouter } from '@tanstack/react-router'
 import { driver } from '../../content/driver'
@@ -44,6 +44,24 @@ export function RouteTransition() {
   // Holds the in-flight timeline so a rapid re-navigation can kill it before
   // starting a new one — guarantees no layer ever gets stranded visible.
   const tlRef = useRef<gsap.core.Timeline | null>(null)
+
+  // Actual viewport pixel dimensions drive the SVG viewBox so 1 user-unit = 1 px.
+  // This eliminates `preserveAspectRatio="slice"` distortion on narrow portrait
+  // phones where the old 100×100 unit-box scaled glyphs to full-bleed and clipped.
+  // Lazy initialiser reads window immediately on the client so the SVG is present
+  // in the first render — the GSAP effect (which runs after render) sees attached
+  // refs. On SSR `window` is undefined → falls back to 0,0 (nothing visible).
+  const [vp, setVp] = useState<{ w: number; h: number }>(() =>
+    typeof window !== 'undefined'
+      ? { w: window.innerWidth, h: window.innerHeight }
+      : { w: 0, h: 0 },
+  )
+
+  useEffect(() => {
+    const update = () => setVp({ w: window.innerWidth, h: window.innerHeight })
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
+  }, [])
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -227,47 +245,82 @@ export function RouteTransition() {
         Once the dark panel fades, the holes show the new page (lower z, mounted
         behind) → the same words become transparent windows. The whole panel then
         fades out uniformly to reveal the page. Hidden until the timeline pops it
-        in; never moves/resizes during the backdrop swap. */}
+        in; never moves/resizes during the backdrop swap.
+
+        viewBox = actual viewport px so 1 user-unit = 1 px — no slice distortion.
+        Font size computed from real px dimensions, capped so text stays within
+        ~78% viewport width with margin on every breakpoint (phone → desktop). */}
     <div
       ref={knockoutRef}
       aria-hidden
       className="pointer-events-none fixed inset-0"
       style={{ zIndex: 'var(--z-transition)', opacity: 0, visibility: 'hidden' }}
     >
-      <svg className="h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">
-        <defs>
-          {/* white = papaya panel shows; black = transparent hole (backdrop shows) */}
-          <mask id="route-knockout" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
-            <rect x="0" y="0" width="100" height="100" fill="#fff" />
-            <g
-              ref={koGroupRef}
-              fill="#000"
-              textAnchor="middle"
-              style={{
-                // var() resolves reliably in the style prop (not as an SVG
-                // presentation attribute), matching the rest of the codebase.
-                fontFamily: 'var(--font-signature)',
-                // ~14 user units on a 100-unit viewBox sliced to cover → glyphs
-                // fill ~14% of viewport height: a well-sized, centred verdict.
-                fontSize: '14px',
-                // The reveal scale "jump" stays centred on the glyphs, not the
-                // SVG's top-left origin — the standard SVG transform pitfall.
-                transformBox: 'fill-box',
-                transformOrigin: '50% 50%',
-              }}
-            >
-              {/* two lines centred about y=51, ~16-unit gap, for an even block */}
-              <text ref={koVerdictRef} x="50" y="43" dominantBaseline="central">
-                PERFECT
-              </text>
-              <text x="50" y="59" dominantBaseline="central">
-                PITSTOP
-              </text>
-            </g>
-          </mask>
-        </defs>
-        <rect x="0" y="0" width="100" height="100" fill="var(--color-papaya)" mask="url(#route-knockout)" />
-      </svg>
+      {vp.w > 0 && (() => {
+        const { w, h } = vp
+        // Base font size from viewport fractions: 12% of width, 16% of height.
+        // Cap by width: "PITSTOP" (7 glyphs) must fit within 78% of the viewport
+        // with padding — empirical glyph-width factor ~4.2 for this display font.
+        const fsRaw = Math.min(w * 0.12, h * 0.16)
+        const fsCappedByWidth = (w * 0.78) / 4.2
+        const fs = Math.min(fsRaw, fsCappedByWidth)
+        // Line gap: half a line-height between the two baselines keeps the block
+        // visually centred — ~56% of font size feels balanced for all-caps.
+        const lineGap = fs * 0.56
+        return (
+          <svg
+            width="100%"
+            height="100%"
+            viewBox={`0 0 ${w} ${h}`}
+            // With an exact-pixel viewBox preserveAspectRatio is a no-op, but
+            // "xMidYMid meet" is explicit defensive intent: never crop content.
+            preserveAspectRatio="xMidYMid meet"
+          >
+            <defs>
+              {/* white = papaya panel shows; black = transparent hole (backdrop shows) */}
+              <mask id="route-knockout" maskUnits="userSpaceOnUse" x="0" y="0" width={w} height={h}>
+                <rect x="0" y="0" width={w} height={h} fill="#fff" />
+                <g
+                  ref={koGroupRef}
+                  fill="#000"
+                  textAnchor="middle"
+                  style={{
+                    // var() resolves reliably in the style prop (not as an SVG
+                    // presentation attribute), matching the rest of the codebase.
+                    fontFamily: 'var(--font-signature)',
+                    // Computed in px from real viewport dimensions (see above) so
+                    // font size is proportional and contained on every breakpoint.
+                    fontSize: `${fs}px`,
+                    // The reveal scale "jump" stays centred on the glyph block,
+                    // not the SVG's top-left origin — the standard SVG pitfall.
+                    transformBox: 'fill-box',
+                    transformOrigin: '50% 50%',
+                  }}
+                >
+                  {/* Two lines centred on the viewport mid-point, separated by
+                      lineGap above/below so the block reads as a tight pair. */}
+                  <text
+                    ref={koVerdictRef}
+                    x={w / 2}
+                    y={h / 2 - lineGap}
+                    dominantBaseline="central"
+                  >
+                    PERFECT
+                  </text>
+                  <text
+                    x={w / 2}
+                    y={h / 2 + lineGap}
+                    dominantBaseline="central"
+                  >
+                    PITSTOP
+                  </text>
+                </g>
+              </mask>
+            </defs>
+            <rect x="0" y="0" width={w} height={h} fill="var(--color-papaya)" mask="url(#route-knockout)" />
+          </svg>
+        )
+      })()}
     </div>
     </>
   )
