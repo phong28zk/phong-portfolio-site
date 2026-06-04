@@ -4,12 +4,18 @@ import gsap from 'gsap'
 const COLUMNS = [0, 1, 2, 3, 4]
 const ROWS = [0, 1]
 
+// LED-mesh dot texture for the lamp faces (the F1 light-panel look).
+const MESH_OFF =
+  'radial-gradient(circle, rgba(0,0,0,0.62) 1.1px, transparent 1.5px)'
+const MESH_ON =
+  'radial-gradient(circle, rgba(120,0,0,0.65) 1.1px, transparent 1.5px)'
+
 /**
- * F1 race-start intro, shown once per session on first load. Five columns of
- * red lights illuminate left-to-right, hold, then all go out together — the
- * "lights out and away we go" moment — and the overlay launches up to reveal
- * the site. Skippable by click. No-op under reduced motion or if already played.
- * Sits above everything (including the route transition). Client-only animation.
+ * Cinematic F1 race-start intro, shown once per session on first load. Five
+ * black light pods (two LED lamps each) illuminate red one column at a time at
+ * a deliberate ~0.5s cadence, hold, then all go out together — the
+ * "it's lights out and away we go" moment — and the gantry launches up to
+ * reveal the site. Skippable by click. No-op under reduced motion / replay.
  */
 export function RaceStartIntro() {
   const rootRef = useRef<HTMLDivElement>(null)
@@ -37,17 +43,25 @@ export function RaceStartIntro() {
     const q = gsap.utils.selector(root)
     const lamps = q('[data-on]')
     const go = q('[data-go]')
+    const gantry = q('[data-gantry]')
+    const flash = q('[data-flash]')
 
     const tl = gsap.timeline({ onComplete: () => setDone(true) })
-    tl.set(lamps, { autoAlpha: 0 }).set(go, { autoAlpha: 0, scale: 0.9, y: 14 })
-    // lights illuminate, column by column
+    tl.set(lamps, { autoAlpha: 0 })
+      .set(go, { autoAlpha: 0, scale: 0.92, y: 18 })
+      .set(flash, { autoAlpha: 0 })
+      .from(gantry, { autoAlpha: 0, y: -24, duration: 0.55, ease: 'power2.out' }, 0)
+    // lights come on, one column every ~0.5s — deliberate, not rushed
     COLUMNS.forEach((c) => {
-      tl.to(q(`[data-col="${c}"]`), { autoAlpha: 1, duration: 0.16, ease: 'power2.out' }, 0.4 + c * 0.32)
+      tl.to(q(`[data-col="${c}"]`), { autoAlpha: 1, duration: 0.2, ease: 'power2.out' }, 0.7 + c * 0.5)
     })
-    // hold the tension, then LIGHTS OUT (all at once) + the line + launch away
-    tl.to(lamps, { autoAlpha: 0, duration: 0.1 }, '+=0.55')
-      .to(go, { autoAlpha: 1, scale: 1, y: 0, duration: 0.42, ease: 'back.out(1.8)' }, '<')
-      .to(root, { yPercent: -100, duration: 0.74, ease: 'expo.inOut' }, '+=0.5')
+    // hold the tension, then LIGHTS OUT — a flash, all out, the line, launch away
+    tl.to(flash, { autoAlpha: 0.4, duration: 0.07 }, '+=0.95')
+      .to(lamps, { autoAlpha: 0, duration: 0.08 }, '<')
+      .to(flash, { autoAlpha: 0, duration: 0.45, ease: 'power2.out' }, '>-0.02')
+      .to(go, { autoAlpha: 1, scale: 1, y: 0, duration: 0.46, ease: 'back.out(1.7)' }, '<')
+      .to(gantry, { scale: 1.12, autoAlpha: 0, duration: 0.6, ease: 'power2.in' }, '+=0.5')
+      .to(root, { yPercent: -100, duration: 0.7, ease: 'expo.inOut' }, '<0.12')
 
     return () => {
       tl.kill()
@@ -63,38 +77,64 @@ export function RaceStartIntro() {
       className="fixed inset-0 flex cursor-pointer flex-col items-center justify-center gap-12 overflow-hidden bg-bg"
       style={{ zIndex: 90 }}
     >
-      <div aria-hidden className="bg-telemetry-grid pointer-events-none absolute inset-0 opacity-30 [mask-image:radial-gradient(ellipse_at_center,#000,transparent_75%)]" />
+      {/* cinematic light + vignette */}
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 60% 52% at 50% 40%, color-mix(in oklab, var(--color-papaya) 7%, transparent), transparent 70%)' }} />
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse at center, transparent 42%, rgba(0,0,0,0.78) 100%)' }} />
+      <div aria-hidden data-flash className="pointer-events-none absolute inset-0 bg-white opacity-0" />
       <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-papaya" />
 
-      {/* start-light gantry: five columns, two red lamps each */}
-      <div className="relative z-[2] flex gap-3 sm:gap-6">
-        {COLUMNS.map((c) => (
-          <div key={c} className="flex flex-col gap-3 rounded-md border border-line/60 bg-black/60 p-2 sm:p-2.5">
-            {ROWS.map((r) => (
-              <span key={r} className="relative h-9 w-9 rounded-full bg-[#240808] sm:h-12 sm:w-12">
+      {/* the gantry: brand panel + connecting bar + five light pods */}
+      <div data-gantry className="relative z-[2] flex flex-col items-center will-change-transform">
+        {/* top panel — the No.28, in the F1-logo position */}
+        <div
+          className="mb-5 rounded-md px-9 py-2.5"
+          style={{ background: 'linear-gradient(180deg,#101013,#050506)', boxShadow: '0 8px 22px rgba(0,0,0,0.55)', border: '1px solid rgba(255,255,255,0.06)' }}
+        >
+          <span className="font-signature text-3xl leading-none tracking-[0.06em] text-papaya drop-shadow-[0_0_18px_rgba(255,128,0,0.5)] sm:text-4xl">28</span>
+        </div>
+
+        <div className="relative flex items-start gap-3 sm:gap-5">
+          {/* connecting gantry bar behind the pods */}
+          <div aria-hidden className="absolute inset-x-2 top-[14%] h-2 rounded-full" style={{ background: 'linear-gradient(180deg,#3a3a3e,#0c0c0e)', boxShadow: '0 3px 6px rgba(0,0,0,0.6)' }} />
+          {COLUMNS.map((c) => (
+            <div
+              key={c}
+              className="relative flex flex-col gap-2.5 rounded-lg p-2 sm:p-2.5"
+              style={{ background: 'linear-gradient(180deg,#1b1b1e,#060607)', boxShadow: '0 12px 26px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.05)' }}
+            >
+              {ROWS.map((r) => (
                 <span
-                  data-on
-                  data-col={c}
-                  className="absolute inset-0 rounded-full bg-[#e10600] opacity-0"
-                  style={{ boxShadow: '0 0 24px 5px rgba(225,6,0,0.72)' }}
-                />
-              </span>
-            ))}
-          </div>
-        ))}
+                  key={r}
+                  className="relative grid h-11 w-11 place-items-center rounded-full ring-1 ring-black/80 sm:h-14 sm:w-14"
+                  style={{ background: 'radial-gradient(circle at 50% 34%, #343438, #0b0b0c 72%)', boxShadow: 'inset 0 2px 4px rgba(255,255,255,0.12), inset 0 -3px 7px rgba(0,0,0,0.85)' }}
+                >
+                  {/* off LED face */}
+                  <span className="absolute inset-[3px] rounded-full" style={{ background: '#161617', backgroundImage: MESH_OFF, backgroundSize: '5px 5px' }} />
+                  {/* lit (red) LED face */}
+                  <span
+                    data-on
+                    data-col={c}
+                    className="absolute inset-[3px] rounded-full opacity-0"
+                    style={{ background: '#e21008', backgroundImage: MESH_ON, backgroundSize: '5px 5px', boxShadow: '0 0 26px 7px rgba(226,20,8,0.72)' }}
+                  />
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* the line — appears as the lights go out */}
       <div data-go className="relative z-[2] flex flex-col items-center gap-2 text-center opacity-0">
-        <span className="font-signature text-[clamp(2.2rem,8.5vw,5.5rem)] uppercase leading-none tracking-[0.02em] text-papaya drop-shadow-[0_0_32px_rgba(255,128,0,0.5)]">
-          Lights Out
+        <span className="font-signature text-[clamp(2.2rem,8.5vw,5.5rem)] uppercase leading-none tracking-[0.02em] text-papaya drop-shadow-[0_0_34px_rgba(255,128,0,0.55)]">
+          It&rsquo;s Lights Out
         </span>
-        <span className="font-mono text-[clamp(0.68rem,2vw,1rem)] uppercase tracking-[0.42em] text-silver">
+        <span className="font-mono text-[clamp(0.72rem,2.2vw,1.1rem)] uppercase tracking-[0.44em] text-silver">
           and away we go
         </span>
       </div>
 
-      <span aria-hidden className="absolute bottom-8 font-mono text-[0.6rem] uppercase tracking-[0.3em] text-muted">
+      <span aria-hidden className="absolute bottom-8 z-[2] font-mono text-[0.6rem] uppercase tracking-[0.3em] text-muted">
         click to skip
       </span>
     </div>
