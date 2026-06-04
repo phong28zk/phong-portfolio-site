@@ -11,12 +11,14 @@ import { driver } from '../../content/driver'
  *   - the cut-out McLaren dives into the box (top-right) sitting a touch low so
  *     the 28 reads, holds for the stop, then launches out nose-first to
  *     bottom-left while papaya smoke billows from its rear (upper-right),
- *   - once the car clears, a papaya panel wipes left→right to COVER the screen;
- *     as soon as it covers, the verdict ("PERFECT PITSTOP" / "GOOD PITSTOP",
- *     chosen from the stop time) SLAMS in as a transparent knockout — an SVG
- *     mask cuts the letter shapes out of the papaya solid, so the already-mounted
- *     new page shows THROUGH the letters, Lando-norris.com style,
- *   - the papaya panel then wipes left→right to REVEAL the new page.
+ *   - after it clears, the verdict lands as two solid papaya words — line 1
+ *     `PERFECT`/`GOOD` (from the stop time), line 2 `PITSTOP` — that pop in and
+ *     hold,
+ *   - then those same words turn TRANSPARENT and jump out to reveal the page:
+ *     a knockout layer (the dark panel colour with the two words punched out as
+ *     holes) crossfades in over the solid words, then its text scales up so the
+ *     holes grow until the new page — mounted behind on a lower z — is fully
+ *     revealed. The scale-up IS the reveal; no sliding curtain.
  * The car sits on a higher z-layer than the number, overlapping it at centre.
  * Driven by onBeforeNavigate. No-op under reduced motion; never on first load.
  */
@@ -25,15 +27,15 @@ export function RouteTransition() {
   const panelRef = useRef<HTMLDivElement>(null)
   const numberRef = useRef<HTMLSpanElement>(null)
   const carRef = useRef<HTMLDivElement>(null)
-  // Papaya brand panel that performs the final Lando-style knockout wipe reveal.
-  const wipeRef = useRef<HTMLDivElement>(null)
-  // SVG text elements whose content is set from stop time in play() each run.
-  const knockLine1Ref = useRef<SVGTextElement>(null)
-  const knockLine2Ref = useRef<SVGTextElement>(null)
-  // The SVG group that performs the jump-out scale animation.
-  const knockGroupRef = useRef<SVGGElement>(null)
+  // The knockout reveal layer (SVG) sits on its own fixed surface at the same
+  // z as the panel; the new page renders behind it, showing through the holes.
+  const knockoutRef = useRef<HTMLDivElement>(null)
+  // The scaled text group inside the SVG mask — growing it grows the holes.
+  const koGroupRef = useRef<SVGGElement>(null)
+  // The first verdict word in the mask, set per-navigation to PERFECT / GOOD.
+  const koVerdictRef = useRef<SVGTextElement>(null)
   // Holds the in-flight timeline so a rapid re-navigation can kill it before
-  // starting a new one — guarantees neither panel gets stranded visible.
+  // starting a new one — guarantees no layer ever gets stranded visible.
   const tlRef = useRef<gsap.core.Timeline | null>(null)
 
   useEffect(() => {
@@ -41,42 +43,36 @@ export function RouteTransition() {
     const panel = panelRef.current
     const number = numberRef.current
     const car = carRef.current
-    const wipe = wipeRef.current
-    const knockLine1 = knockLine1Ref.current
-    const knockLine2 = knockLine2Ref.current
-    const knockGroup = knockGroupRef.current
-    if (!panel || !number || !car || !wipe || !knockLine1 || !knockLine2 || !knockGroup) return
+    const knockout = knockoutRef.current
+    const koGroup = koGroupRef.current
+    const koVerdict = koVerdictRef.current
+    if (!panel || !number || !car || !knockout || !koGroup || !koVerdict) return
 
     const q = gsap.utils.selector(panel)
     const smoke = q('[data-smoke]')
     const smokeExit = q('[data-smoke-exit]')
     const header = q('[data-header]')[0]
     const timer = q('[data-timer]')[0]
-
-    // Clip-path keyframes for the wipe panel: a single continuous left->right
-    // sweep. Hidden off the right edge, covers, then exits past the left.
-    const WIPE_HIDDEN = 'inset(0 100% 0 0)' // collapsed against the right edge
-    const WIPE_COVER = 'inset(0 0% 0 0)'    // full-bleed cover
-    const WIPE_GONE = 'inset(0 0 0 100%)'   // collapsed against the left edge
+    // The two solid papaya verdict words rendered on the panel itself.
+    const verdict = q('[data-verdict]')
+    const verdictWord = q('[data-verdict-word]')[0]
 
     const play = () => {
-      // Kill any in-flight timeline + tweens, then hard-reset BOTH panels to
-      // fully hidden BEFORE building the new run. A rapid re-navigation can
-      // interrupt mid-sweep, so this is the invariant that prevents either
-      // panel from being left stuck over the page.
+      // Kill any in-flight timeline + tweens, then hard-reset BOTH the panel
+      // and the knockout layer to fully hidden BEFORE building the new run. A
+      // rapid re-navigation can interrupt mid-flight, so this is the invariant
+      // that prevents either surface from being left stuck over the page.
       tlRef.current?.kill()
-      gsap.killTweensOf([panel, number, car, header, wipe, knockGroup, knockLine1, knockLine2, ...smoke, ...smokeExit])
+      gsap.killTweensOf([panel, number, car, header, knockout, koGroup, ...verdict, ...smoke, ...smokeExit])
       gsap.set(panel, { autoAlpha: 0, yPercent: 100 })
-      gsap.set(wipe, { autoAlpha: 0, clipPath: WIPE_HIDDEN })
-      gsap.set(knockGroup, { autoAlpha: 0, scale: 1.6, transformOrigin: '50% 50%' })
-
-      // A believable F1 stop time, fresh each navigation.
+      gsap.set(knockout, { autoAlpha: 0 })
+      gsap.set(koGroup, { scale: 1 })
+      // A believable F1 stop time, fresh each navigation. Under ~2.2s reads as
+      // a flawless stop; otherwise still a solid one.
       const stop = 2 + Math.random() * 0.5
-      // A sub-2.2s stop reads as flawless; anything slower is merely good.
-      // The SVG text nodes are updated here — line1 = qualifier word, line2 = PITSTOP.
-      knockLine1.textContent = stop < 2.2 ? 'PERFECT' : 'GOOD'
-      knockLine2.textContent = 'PITSTOP'
-
+      const word = stop < 2.2 ? 'PERFECT' : 'GOOD'
+      if (verdictWord) verdictWord.textContent = word
+      koVerdict.textContent = word
       const counter = { v: 0 }
       const renderTime = () => {
         if (timer) timer.textContent = `${counter.v.toFixed(2)}s`
@@ -84,21 +80,14 @@ export function RouteTransition() {
       renderTime()
 
       tlRef.current = gsap
-        // If interrupted, force BOTH panels hidden so neither can linger.
-        .timeline({
-          onInterrupt: () => {
-            gsap.set(panel, { autoAlpha: 0 })
-            gsap.set(wipe, { autoAlpha: 0, clipPath: WIPE_HIDDEN })
-          },
-        })
+        // If interrupted, force EVERY full-screen layer hidden so none linger.
+        .timeline({ onInterrupt: () => gsap.set([panel, knockout], { autoAlpha: 0 }) })
         .set(panel, { autoAlpha: 1, yPercent: 100 })
         .set(header, { autoAlpha: 0, y: -16 })
+        .set(verdict, { autoAlpha: 0, scale: 0.86, y: 12 })
         .set(number, { autoAlpha: 0, yPercent: 90, scale: 0.92 })
         .set(car, { autoAlpha: 0, x: '58vw', y: '-50vh', scale: 1.06, filter: 'blur(14px)' })
         .set([...smoke, ...smokeExit], { autoAlpha: 0, scale: 0.4 })
-        .set(wipe, { autoAlpha: 0, clipPath: WIPE_HIDDEN })
-        // Knockout group starts invisible + oversized; it bursts in after cover.
-        .set(knockGroup, { autoAlpha: 0, scale: 1.6, transformOrigin: '50% 50%' })
         .to(panel, { yPercent: 0, duration: 0.4, ease: 'expo.out' })
         // pit-stop header + stopwatch begins
         .to(header, { autoAlpha: 1, y: 0, duration: 0.3, ease: 'power3.out' }, 0.12)
@@ -116,23 +105,22 @@ export function RouteTransition() {
         .to(number, { autoAlpha: 0, yPercent: -30, duration: 0.4, ease: 'power2.in' }, 1.32)
         .to(smoke, { autoAlpha: 0.55, scale: 1.7, duration: 0.5, ease: 'power1.out' }, 1.25)
         .to(smokeExit, { autoAlpha: 0.75, scale: 1.3, duration: 0.5, ease: 'power2.out', stagger: 0.08 }, 1.3)
-        .to(header, { autoAlpha: 0, y: -10, duration: 0.22, ease: 'power2.in' }, 1.8)
-        .to([...smoke, ...smokeExit], { autoAlpha: 0, scale: 2, duration: 0.5, ease: 'power1.out' }, 1.9)
-        // ICON WIPE — papaya panel sweeps left->right to COVER the screen.
-        // The knockout SVG (inside the panel) is already mounted but invisible.
-        .set(wipe, { autoAlpha: 1, clipPath: WIPE_HIDDEN }, 2.55)
-        .to(wipe, { clipPath: WIPE_COVER, duration: 0.5, ease: 'expo.inOut' }, 2.55)
-        // Dark pit panel drops out the instant it's fully covered.
-        .set(panel, { autoAlpha: 0, yPercent: 100 }, 3.05)
-        // KNOCKOUT SLAM — the verdict text group bursts from oversized to 1×
-        // with a punchy overshoot. Letters are transparent holes in the papaya,
-        // so the already-mounted new page bleeds through the letter shapes.
-        .to(knockGroup, { autoAlpha: 1, scale: 1, duration: 0.45, ease: 'back.out(2.2)', transformOrigin: '50% 50%' }, 3.08)
-        // Hold the knockout moment so the eye can read the bleed-through.
-        // Then wipe left->right to REVEAL the new page.
-        .to(wipe, { clipPath: WIPE_GONE, duration: 0.55, ease: 'expo.inOut' }, 3.75)
-        // Both panels guaranteed fully hidden + clipped out at the end.
-        .set(wipe, { autoAlpha: 0, clipPath: WIPE_HIDDEN })
+        // car has cleared (~1.67); the verdict lands as two solid papaya words
+        .to(header, { autoAlpha: 0, y: -10, duration: 0.22, ease: 'power2.in' }, 1.7)
+        .to(verdict, { autoAlpha: 1, scale: 1, y: 0, duration: 0.42, ease: 'back.out(1.7)', stagger: 0.08 }, 1.78)
+        .to([...smoke, ...smokeExit], { autoAlpha: 0, scale: 2, duration: 0.5, ease: 'power1.out' }, 1.8)
+        // hold the verdict ~0.5s, then crossfade the same words to a knockout: a
+        // bright papaya panel floods in with the words punched out as holes while
+        // the solid words + dark pit panel fade out — reads as them turning clear.
+        .to(knockout, { autoAlpha: 1, duration: 0.34, ease: 'power2.out' }, 2.4)
+        .to([...verdict, panel], { autoAlpha: 0, duration: 0.34, ease: 'power2.out' }, 2.4)
+        // jump out — scale the holes up until the page behind is fully revealed
+        .to(koGroup, { scale: 26, duration: 0.72, ease: 'power4.out' }, 2.7)
+        // page is revealed; clear the now hole-only layer
+        .to(knockout, { autoAlpha: 0, duration: 0.2, ease: 'power1.in' }, 3.3)
+        // final guaranteed-hidden state for every full-screen layer
+        .set([panel, knockout], { autoAlpha: 0 })
+        .set(koGroup, { scale: 1 })
     }
 
     return router.subscribe('onBeforeNavigate', play)
@@ -157,6 +145,27 @@ export function RouteTransition() {
         <span className="font-mono text-[0.72rem] uppercase tracking-[0.55em] text-papaya">Pit Stop</span>
         <span data-timer className="font-mono text-[clamp(1.6rem,4.6vw,2.8rem)] font-semibold tabular-nums leading-none text-ink">
           0.00s
+        </span>
+      </div>
+
+      {/* Verdict — two solid papaya words, centred, that pop in after the car
+          clears and then crossfade into the knockout holes below. */}
+      <div
+        className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-center"
+        style={{ zIndex: 5 }}
+      >
+        <span
+          data-verdict
+          data-verdict-word
+          className="font-signature text-[clamp(2.5rem,9vw,5rem)] uppercase leading-[0.9] tracking-[0.02em] text-papaya drop-shadow-[0_0_34px_rgba(255,128,0,0.5)]"
+        >
+          PERFECT
+        </span>
+        <span
+          data-verdict
+          className="font-signature text-[clamp(2.5rem,9vw,5rem)] uppercase leading-[0.9] tracking-[0.02em] text-papaya drop-shadow-[0_0_34px_rgba(255,128,0,0.5)]"
+        >
+          PITSTOP
         </span>
       </div>
 
@@ -219,85 +228,47 @@ export function RouteTransition() {
       </span>
     </div>
 
-    {/* Papaya brand panel for the final Lando-style knockout wipe reveal.
-        Sits one layer above the dark pit panel so it covers it before the reveal.
-        An inline SVG fills the panel; a mask with black text on white cuts the
-        letter shapes OUT of the papaya solid, so the mounted new page shows
-        THROUGH the letters as transparent holes. CSS mix-blend-mode cannot
-        produce a true hole to underlying DOM layers, so SVG mask is the only
-        technique that achieves this correctly. The SVG group is
-        absolute-centred (via viewBox + text x="50%") and clipped by the panel,
-        so the knockout rides the moving wipe edge with no counter-translate. */}
+    {/* Knockout reveal layer — a bright papaya panel with the two verdict words
+        punched out as holes (high contrast, lando-style). Sits at the panel's z;
+        the new page renders behind it and shows THROUGH the letters. Scaling the text group
+        grows the holes until the page is fully revealed (the reveal mechanism
+        — no sliding curtain). Hidden until the timeline crossfades it in. */}
     <div
-      ref={wipeRef}
+      ref={knockoutRef}
       aria-hidden
-      className="pointer-events-none fixed inset-0 overflow-hidden"
-      style={{ zIndex: 'calc(var(--z-transition) + 1)', opacity: 0, clipPath: 'inset(0 100% 0 0)' }}
+      className="pointer-events-none fixed inset-0"
+      style={{ zIndex: 'var(--z-transition)', opacity: 0, visibility: 'hidden' }}
     >
-      {/* SVG fills the entire fixed panel. preserveAspectRatio="xMidYMid meet"
-          keeps the text centred at any viewport ratio.
-          Mask technique: white rect = fully visible papaya; black text = holes.
-          The mask is applied to the papaya fill rect, so everywhere the mask is
-          black (the letter interiors) the papaya is fully transparent — the
-          page behind the fixed panel bleeds through those exact pixel shapes. */}
-      <svg
-        width="100%"
-        height="100%"
-        viewBox="0 0 1000 600"
-        preserveAspectRatio="xMidYMid meet"
-        xmlns="http://www.w3.org/2000/svg"
-        style={{ position: 'absolute', inset: 0 }}
-      >
+      <svg className="h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">
         <defs>
-          <mask id="verdict-knockout">
-            {/* White background = papaya solid everywhere */}
-            <rect width="1000" height="600" fill="white" />
-            {/* Black text = transparent holes through which the page shows.
-                Archivo Variable (the display font) is loaded globally via CSS,
-                so it is available inside SVG text nodes too. Two lines allow
-                the qualifying word (PERFECT/GOOD) to sit above PITSTOP. */}
-            <g ref={knockGroupRef}>
-              <text
-                ref={knockLine1Ref}
-                x="500"
-                y="270"
-                textAnchor="middle"
-                dominantBaseline="auto"
-                fontFamily="'Archivo Variable', 'Archivo', Arial Black, sans-serif"
-                fontWeight="900"
-                fontSize="190"
-                letterSpacing="-2"
-                fill="black"
-              >
+          {/* white = papaya panel shows; black = transparent hole (page shows) */}
+          <mask id="route-knockout" maskUnits="userSpaceOnUse" x="0" y="0" width="100" height="100">
+            <rect x="0" y="0" width="100" height="100" fill="#fff" />
+            <g
+              ref={koGroupRef}
+              fill="#000"
+              textAnchor="middle"
+              style={{
+                // var() resolves reliably in the style prop (not as an SVG
+                // presentation attribute), matching the rest of the codebase.
+                fontFamily: 'var(--font-signature)',
+                fontSize: '13px',
+                // Keep the scale-up centred on the glyphs, not the SVG's
+                // top-left origin — the standard SVG transform pitfall.
+                transformBox: 'fill-box',
+                transformOrigin: '50% 50%',
+              }}
+            >
+              <text ref={koVerdictRef} x="50" y="44" dominantBaseline="central">
                 PERFECT
               </text>
-              <text
-                ref={knockLine2Ref}
-                x="500"
-                y="460"
-                textAnchor="middle"
-                dominantBaseline="auto"
-                fontFamily="'Archivo Variable', 'Archivo', Arial Black, sans-serif"
-                fontWeight="900"
-                fontSize="190"
-                letterSpacing="-2"
-                fill="black"
-              >
+              <text x="50" y="60" dominantBaseline="central">
                 PITSTOP
               </text>
             </g>
           </mask>
         </defs>
-
-        {/* Solid papaya fill with the knockout mask applied.
-            Outside the letter shapes this is fully opaque #FF8000;
-            inside the letter shapes it is fully transparent. */}
-        <rect
-          width="1000"
-          height="600"
-          fill="#FF8000"
-          mask="url(#verdict-knockout)"
-        />
+        <rect x="0" y="0" width="100" height="100" fill="var(--color-papaya)" mask="url(#route-knockout)" />
       </svg>
     </div>
     </>

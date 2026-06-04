@@ -73,21 +73,25 @@ export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
       // their masks (overlapping the curtain), scale-in the collage, fade corners.
       const tl = gsap.timeline()
       tlRef.current = tl
+      // 110 (not 100) so descenders clear the mask edge; lines start their rise
+      // ~0.2s into the curtain so the reveal reads as "after the panel arrives".
       tl.set(panel, { clipPath: 'inset(0 0 100% 0)' })
         .set(lines, { yPercent: 110 })
         .set([imgs, corners], { opacity: 0 })
         .to(panel, { clipPath: 'inset(0 0 0% 0)', duration: 0.55, ease: 'power4.out' })
-        .to(lines, { yPercent: 0, duration: 0.7, ease: 'expo.out', stagger: 0.06 }, '-=0.25')
+        .to(lines, { yPercent: 0, duration: 0.9, ease: 'expo.out', stagger: 0.08 }, '-=0.35')
         .from(imgs, { scale: 1.08, duration: 0.6, stagger: 0.06, ease: 'power3.out' }, '<')
         .to(imgs, { opacity: 1, duration: 0.5, ease: 'power2.out' }, '<')
         .to(corners, { opacity: 1, duration: 0.35, ease: 'power2.out' }, '-=0.2')
     } else if (hasOpened.current) {
-      // Reverse curtain: links exit up, panel rolls away to the top.
+      // Reverse curtain: links slide up out of the masks (opposite direction
+      // reads as "leaving"), tighter and ~half the open duration, then the
+      // panel rolls away to the top.
       const tl = gsap.timeline()
       tlRef.current = tl
-      tl.to(lines, { yPercent: -110, duration: 0.3, ease: 'power3.in', stagger: 0.03 })
+      tl.to(lines, { yPercent: -110, duration: 0.5, ease: 'power4.in', stagger: 0.04 })
         .to([imgs, corners], { opacity: 0, duration: 0.2, ease: 'power2.in' }, '<')
-        .to(panel, { clipPath: 'inset(0 0 100% 0)', duration: 0.4, ease: 'power3.in' }, '-=0.1')
+        .to(panel, { clipPath: 'inset(0 0 100% 0)', duration: 0.4, ease: 'power3.in' }, '-=0.25')
     }
 
     return () => {
@@ -165,14 +169,20 @@ export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
           <nav className="flex flex-col justify-center gap-1 px-6 sm:px-10 lg:pr-16">
             {menuLinks.map((l) => (
               // overflow-hidden mask; inner span slides up out of it on open.
-              <span key={l.href} className="block overflow-hidden py-[0.06em]">
+              // Generous vertical padding so the tall, angular SBB Papaya caps
+              // (and the yPercent:110 descender clearance) never shear at the edge.
+              <span key={l.href} className="block overflow-hidden py-[0.18em]">
                 <Link
                   to={l.href}
                   onClick={onClose}
                   data-cursor
                   data-line
                   activeProps={{ className: 'is-active text-papaya' }}
-                  className="btn-hazard group/link relative block w-fit font-display text-[clamp(2.5rem,8vw,6rem)] font-bold uppercase leading-[0.95] tracking-[0.01em] text-ink transition-colors duration-300 ease-out will-change-transform hover:text-papaya"
+                  // Stylized SBB Papaya (font-signature) for the big words —
+                  // the face is angular and runs wide, so the clamp tops out
+                  // lower than the Archivo version and nowrap guards the longest
+                  // labels ("ON TRACK"/"OFF TRACK") against breaking to two lines.
+                  className="btn-hazard group/link relative block w-fit whitespace-nowrap font-signature text-[clamp(2.25rem,6.5vw,5rem)] uppercase leading-[0.95] tracking-[0.005em] text-ink transition-colors duration-300 ease-out will-change-transform hover:text-papaya"
                 >
                   {l.label}
                 </Link>
