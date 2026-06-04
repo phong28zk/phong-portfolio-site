@@ -1,0 +1,13 @@
+LOGO / ICON GENERATION PROMPT — Tran Nam Phong (No.28, McLaren-papaya F1 dev brand)
+Paste into Gemini / ChatGPT (image gen):
+
+Design a single minimalist flat-vector ICON / emblem (no text, no wordmark) for an
+F1-inspired personal brand — "Tran Nam Phong, race No.28, frontend & forward-deployed
+AI engineer", McLaren-papaya aesthetic. An ultra-clean geometric monogram that is
+aerodynamic and angular with a motorsport / aero-engineering feel — e.g. an abstract
+speed/aerofoil chevron fused with the initials "TNP" or "P28", with subtle chamfered
+(cut) corners. Bold confident shapes, generous negative space, instantly readable at
+24px (favicon-safe). Color: McLaren papaya orange #FF8000 mark on a transparent (or
+near-black #0C0E12) background — single accent color only, NO gradients, NO 3D, NO
+photorealism, NO drop shadows, NO scenery, NO mockups. Centered, square 1:1, iconic,
+premium. Output just the clean emblem.
