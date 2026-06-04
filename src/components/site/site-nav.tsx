@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
-import { driver, navLinks } from '../../content/driver'
+import { driver } from '../../content/driver'
 import { BrandLogo } from './brand-logo'
+import { FullscreenMenu } from './fullscreen-menu'
 
 // "Tran Nam Phong" → first names + the surname (rendered in papaya).
 const words = driver.name.split(' ')
 const lastName = words[words.length - 1]
 const firstNames = words.slice(0, -1).join(' ')
-
-const desktopLink =
-  'btn-hazard inline-block pb-1 font-mono text-[0.72rem] uppercase tracking-[0.18em] text-muted transition-colors duration-200 hover:text-ink'
 
 function Wordmark() {
   return (
@@ -24,12 +22,18 @@ function Wordmark() {
   )
 }
 
-/** Slim sticky nav with a full-screen mobile menu. */
+/**
+ * Slim sticky top bar driving a full-screen overlay menu at ALL breakpoints
+ * (no inline desktop link list). Left = wordmark, right = a single MENU trigger.
+ * The overlay's open animation lives in <FullscreenMenu>; this owns the
+ * robustness: body-scroll-lock + Escape-to-close while open. Close-on-link-click
+ * is wired through the menu's `onClose`.
+ */
 export function SiteNav() {
   const [open, setOpen] = useState(false)
 
-  // While the mobile menu is open: lock body scroll and close on Escape.
-  // Cleanup restores scroll so an unmount mid-open can never strand the page.
+  // While the menu is open: lock body scroll and close on Escape. Cleanup
+  // restores scroll so an unmount mid-open can never strand the page.
   useEffect(() => {
     if (!open) return
     document.body.style.overflow = 'hidden'
@@ -58,75 +62,26 @@ export function SiteNav() {
             <Wordmark />
           </Link>
 
-          <ul className="hidden items-center gap-7 md:flex">
-            {navLinks.map((l) => (
-              <li key={l.href}>
-                <Link to={l.href} data-cursor activeProps={{ className: 'is-active text-papaya' }} className={desktopLink}>
-                  {l.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-
-          {/* mobile menu trigger */}
+          {/* Single overlay-menu trigger, visible at every breakpoint. */}
           <button
             type="button"
             onClick={() => setOpen(true)}
             aria-label="Open menu"
+            aria-expanded={open}
             data-cursor
-            className="flex flex-col items-end gap-[5px] p-1 md:hidden"
+            className="btn-hazard group flex items-center gap-3 p-1 font-mono text-[0.72rem] uppercase tracking-[0.2em] text-muted transition-colors duration-200 hover:text-ink"
           >
-            <span className="h-[2px] w-6 bg-ink" />
-            <span className="h-[2px] w-6 bg-ink" />
-            <span className="h-[2px] w-4 bg-papaya" />
+            <span>Menu</span>
+            <span aria-hidden className="flex flex-col items-end gap-[5px]">
+              <span className="h-[2px] w-6 bg-ink transition-colors group-hover:bg-papaya" />
+              <span className="h-[2px] w-6 bg-ink transition-colors group-hover:bg-papaya" />
+              <span className="h-[2px] w-4 bg-papaya" />
+            </span>
           </button>
         </nav>
       </header>
 
-      {/* full-screen mobile overlay */}
-      <div
-        className={`fixed inset-0 flex flex-col bg-bg px-6 py-5 transition-all duration-300 ease-out sm:px-10 md:hidden ${
-          open ? 'visible opacity-100' : 'invisible pointer-events-none -translate-y-2 opacity-0'
-        }`}
-        style={{ zIndex: 'var(--z-overlay)' }}
-      >
-        <div aria-hidden className="bg-telemetry-grid pointer-events-none absolute inset-0 opacity-25 [mask-image:radial-gradient(ellipse_at_top,#000,transparent_75%)]" />
-        <div className="relative flex items-center justify-between">
-          <Wordmark />
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            aria-label="Close menu"
-            data-cursor
-            className="font-mono text-[0.72rem] uppercase tracking-[0.2em] text-muted transition-colors hover:text-papaya"
-          >
-            Close &times;
-          </button>
-        </div>
-
-        <nav className="relative flex flex-1 flex-col justify-center gap-1">
-          {[{ label: 'Home', href: '/' as const }, ...navLinks].map((l) => (
-            <Link
-              key={l.href}
-              to={l.href}
-              onClick={() => setOpen(false)}
-              data-cursor
-              className="btn-hazard inline-block w-fit py-2 font-signature text-[clamp(2.2rem,11vw,4rem)] uppercase leading-none tracking-[0.02em] text-ink transition-colors duration-200 hover:text-papaya"
-            >
-              {l.label}
-            </Link>
-          ))}
-        </nav>
-
-        <a
-          href={`mailto:${driver.email}`}
-          onClick={() => setOpen(false)}
-          data-cursor
-          className="relative font-mono text-xs uppercase tracking-[0.2em] text-papaya [overflow-wrap:anywhere]"
-        >
-          {driver.email}
-        </a>
-      </div>
+      <FullscreenMenu open={open} onClose={() => setOpen(false)} />
     </>
   )
 }
