@@ -21,6 +21,9 @@ export function RouteTransition() {
   const panelRef = useRef<HTMLDivElement>(null)
   const numberRef = useRef<HTMLSpanElement>(null)
   const carRef = useRef<HTMLDivElement>(null)
+  // Holds the in-flight timeline so a rapid re-navigation can kill it before
+  // starting a new one — guarantees the panel never gets stranded visible.
+  const tlRef = useRef<gsap.core.Timeline | null>(null)
 
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -37,7 +40,13 @@ export function RouteTransition() {
     const perfect = q('[data-perfect]')[0]
 
     const play = () => {
+      // Kill any in-flight timeline + tweens, then hard-reset the panel to
+      // fully hidden BEFORE building the new run. A rapid re-navigation can
+      // interrupt mid-sweep, so this is the invariant that prevents the
+      // curtain from being left stuck over the page.
+      tlRef.current?.kill()
       gsap.killTweensOf([panel, number, car, header, perfect, ...smoke, ...smokeExit])
+      gsap.set(panel, { autoAlpha: 0, yPercent: 100 })
       // A believable F1 stop time, fresh each navigation.
       const stop = 2 + Math.random() * 0.5
       const counter = { v: 0 }
@@ -46,8 +55,9 @@ export function RouteTransition() {
       }
       renderTime()
 
-      gsap
-        .timeline()
+      tlRef.current = gsap
+        // If interrupted, force the panel hidden so it can never linger.
+        .timeline({ onInterrupt: () => gsap.set(panel, { autoAlpha: 0 }) })
         .set(panel, { autoAlpha: 1, yPercent: 100 })
         .set(header, { autoAlpha: 0, y: -16 })
         .set(perfect, { autoAlpha: 0, scale: 0.9, y: 10 })

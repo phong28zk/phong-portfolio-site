@@ -1,5 +1,16 @@
 import { seasons } from '../../content/projects'
 
+/**
+ * Maps each company to its logo asset so the magnetic cursor can morph into the
+ * brand mark on hover. Keyed by the exact company string from content; an
+ * unmatched company simply yields no logo attribute (cursor stays the ring).
+ */
+const companyLogos: Record<string, string> = {
+  'Twendee Limited Software': '/company-logo/twendee.png',
+  'Tinasoft JSC': '/company-logo/tinasoft.png',
+  'Viettel High Tech': '/company-logo/vht.png',
+}
+
 /** Career experience, as alternating data bands. */
 export function Seasons() {
   return (
@@ -8,6 +19,8 @@ export function Seasons() {
         <article
           key={s.company}
           data-reveal
+          data-cursor
+          data-cursor-logo={companyLogos[s.company]}
           className="grid gap-4 border-t border-line/70 py-8 md:grid-cols-[1fr_1.8fr] md:gap-12"
         >
           <div>

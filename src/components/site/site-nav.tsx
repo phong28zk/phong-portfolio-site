@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { driver, navLinks } from '../../content/driver'
+import { BrandLogo } from './brand-logo'
 
 // "Tran Nam Phong" → first names + the surname (rendered in papaya).
 const words = driver.name.split(' ')
@@ -13,8 +14,8 @@ const desktopLink =
 function Wordmark() {
   return (
     <span className="flex items-center gap-3">
-      <span className="flex h-7 w-7 items-center justify-center border border-papaya/70 font-mono text-xs font-semibold text-papaya">
-        {driver.number}
+      <span className="flex h-7 w-7 items-center justify-center border border-papaya/70 text-papaya">
+        <BrandLogo className="h-4 w-4" />
       </span>
       <span className="font-display text-sm font-bold uppercase tracking-[0.03em] text-ink">
         {firstNames} <span className="text-papaya">{lastName}</span>
@@ -26,6 +27,21 @@ function Wordmark() {
 /** Slim sticky nav with a full-screen mobile menu. */
 export function SiteNav() {
   const [open, setOpen] = useState(false)
+
+  // While the mobile menu is open: lock body scroll and close on Escape.
+  // Cleanup restores scroll so an unmount mid-open can never strand the page.
+  useEffect(() => {
+    if (!open) return
+    document.body.style.overflow = 'hidden'
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = ''
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
 
   return (
     <>
@@ -70,7 +86,7 @@ export function SiteNav() {
       {/* full-screen mobile overlay */}
       <div
         className={`fixed inset-0 flex flex-col bg-bg px-6 py-5 transition-all duration-300 ease-out sm:px-10 md:hidden ${
-          open ? 'opacity-100' : 'pointer-events-none -translate-y-2 opacity-0'
+          open ? 'visible opacity-100' : 'invisible pointer-events-none -translate-y-2 opacity-0'
         }`}
         style={{ zIndex: 'var(--z-overlay)' }}
       >
@@ -104,6 +120,7 @@ export function SiteNav() {
 
         <a
           href={`mailto:${driver.email}`}
+          onClick={() => setOpen(false)}
           data-cursor
           className="relative font-mono text-xs uppercase tracking-[0.2em] text-papaya [overflow-wrap:anywhere]"
         >

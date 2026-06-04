@@ -101,7 +101,8 @@
   .clip-chamfer {
     clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
   }
-  /* Racing hazard underline (orange/black diagonal) that wipes in on hover/active. */
+  /* Racing hazard underline (orange/black diagonal) that wipes up from the
+     bottom on hover/active, then keeps a continuous barber-pole march. */
   .btn-hazard {
     position: relative;
   }
@@ -111,15 +112,19 @@
     left: 0;
     right: 0;
     bottom: 0;
-    height: 3px;
+    height: 4px;
     background-image: repeating-linear-gradient(-45deg, var(--color-papaya) 0 6px, #0a0c10 6px 12px);
-    transform: scaleX(0);
-    transform-origin: left;
-    transition: transform 0.32s var(--ease-out-quart);
+    /* The 12px diagonal period projects to ~17px on the x/y axes (12 / sin45),
+       so a 17px tile + 17px position shift loops the march seamlessly. */
+    background-size: 17px 17px;
+    transform: scaleY(0);
+    transform-origin: bottom;
+    transition: transform 0.3s var(--ease-out-quart);
   }
   .btn-hazard:hover::after,
   .btn-hazard.is-active::after {
-    transform: scaleX(1);
+    transform: scaleY(1);
+    animation: hazard-march 0.6s linear infinite;
   }
 
   /* Diagonal pit-garage hatch for the empty side margins (industrial / F1). */
@@ -158,6 +163,11 @@
   .anim-pulse {
     animation: none !important;
   }
+  /* Keep the reveal (scaleY) but stop the continuous barber-pole drift. */
+  .btn-hazard:hover::after,
+  .btn-hazard.is-active::after {
+    animation: none !important;
+  }
 }
 
 /* Status dot pulse (decorative, suppressed under reduced motion) */
@@ -167,4 +177,11 @@
 }
 .anim-pulse {
   animation: petronas-pulse 1.8s var(--ease-out-quart) infinite;
+}
+
+/* Barber-pole drift for the hazard underline. One full 17px tile per loop so
+   the diagonal stripes glide continuously without any visible seam. */
+@keyframes hazard-march {
+  from { background-position: 0 0; }
+  to { background-position: 17px 0; }
 }
