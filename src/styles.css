@@ -97,6 +97,14 @@
     color: transparent;
     -webkit-text-stroke: 1.5px color-mix(in oklab, var(--color-silver) 35%, transparent);
   }
+  /* Diagonal pit-garage hatch for the empty side margins (industrial / F1). */
+  .gutter-hatch {
+    background-image: repeating-linear-gradient(
+      45deg,
+      color-mix(in oklab, var(--color-line) 55%, transparent) 0 1px,
+      transparent 1px 10px
+    );
+  }
   /* Faint engineering grid behind the fold */
   .bg-telemetry-grid {
     background-image:

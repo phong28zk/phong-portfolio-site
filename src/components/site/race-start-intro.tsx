@@ -44,22 +44,18 @@ export function RaceStartIntro() {
     const lamps = q('[data-on]')
     const go = q('[data-go]')
     const gantry = q('[data-gantry]')
-    const flash = q('[data-flash]')
 
     const tl = gsap.timeline({ onComplete: () => setDone(true) })
     tl.set(lamps, { autoAlpha: 0 })
       .set(go, { autoAlpha: 0, scale: 0.92, y: 18 })
-      .set(flash, { autoAlpha: 0 })
       .from(gantry, { autoAlpha: 0, y: -24, duration: 0.55, ease: 'power2.out' }, 0)
     // lights come on, one column every ~0.5s — deliberate, not rushed
     COLUMNS.forEach((c) => {
       tl.to(q(`[data-col="${c}"]`), { autoAlpha: 1, duration: 0.2, ease: 'power2.out' }, 0.7 + c * 0.5)
     })
-    // hold the tension, then LIGHTS OUT — a flash, all out, the line, launch away
-    tl.to(flash, { autoAlpha: 0.4, duration: 0.07 }, '+=0.95')
-      .to(lamps, { autoAlpha: 0, duration: 0.08 }, '<')
-      .to(flash, { autoAlpha: 0, duration: 0.45, ease: 'power2.out' }, '>-0.02')
-      .to(go, { autoAlpha: 1, scale: 1, y: 0, duration: 0.46, ease: 'back.out(1.7)' }, '<')
+    // hold the tension, then LIGHTS OUT — all out, the line appears, launch away
+    tl.to(lamps, { autoAlpha: 0, duration: 0.12, ease: 'power2.out' }, '+=0.95')
+      .to(go, { autoAlpha: 1, scale: 1, y: 0, duration: 0.46, ease: 'back.out(1.7)' }, '<0.04')
       .to(gantry, { scale: 1.12, autoAlpha: 0, duration: 0.6, ease: 'power2.in' }, '+=0.5')
       .to(root, { yPercent: -100, duration: 0.7, ease: 'expo.inOut' }, '<0.12')
 
@@ -80,7 +76,6 @@ export function RaceStartIntro() {
       {/* cinematic light + vignette */}
       <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 60% 52% at 50% 40%, color-mix(in oklab, var(--color-papaya) 7%, transparent), transparent 70%)' }} />
       <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse at center, transparent 42%, rgba(0,0,0,0.78) 100%)' }} />
-      <div aria-hidden data-flash className="pointer-events-none absolute inset-0 bg-white opacity-0" />
       <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-papaya" />
 
       {/* the gantry: brand panel + connecting bar + five light pods */}
