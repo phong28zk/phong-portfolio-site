@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { BrandLogo } from './brand-logo'
 import { FullscreenMenu } from './fullscreen-menu'
+import { MenuShardsIcon } from './menu-shards-icon'
 
 function Wordmark() {
   // The TNP28 wordmark (Tran Nam Phong, No.28) is the brand mark itself.
@@ -17,6 +18,7 @@ function Wordmark() {
  */
 export function SiteNav() {
   const [open, setOpen] = useState(false)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
 
   // While the menu is open: lock body scroll and close on Escape. Cleanup
   // restores scroll so an unmount mid-open can never strand the page.
@@ -36,7 +38,7 @@ export function SiteNav() {
   return (
     <>
       <header
-        className="fixed inset-x-0 top-0 border-b border-line/55 bg-bg/92 backdrop-blur-md"
+        className="fixed inset-x-0 top-0 border-b border-line/55 bg-bg/92"
         style={{ zIndex: 'var(--z-nav)' }}
       >
         <div
@@ -50,6 +52,7 @@ export function SiteNav() {
 
           {/* Single overlay-menu trigger, visible at every breakpoint. */}
           <button
+            ref={menuButtonRef}
             type="button"
             onClick={() => setOpen(true)}
             aria-label="Open menu"
@@ -58,11 +61,7 @@ export function SiteNav() {
             className="btn-hazard group flex items-center gap-3 p-1 font-mono text-[0.72rem] uppercase tracking-[0.2em] text-muted transition-colors duration-200 hover:text-ink"
           >
             <span>Menu</span>
-            <span aria-hidden className="flex h-5 w-6 flex-col items-center justify-center gap-[5px]">
-              <span className="h-[2px] w-6 bg-ink transition-colors group-hover:bg-accent" />
-              <span className="h-[2px] w-6 bg-ink transition-colors group-hover:bg-accent" />
-              <span className="h-[2px] w-6 bg-accent" />
-            </span>
+            <MenuShardsIcon host={menuButtonRef} />
           </button>
         </nav>
       </header>

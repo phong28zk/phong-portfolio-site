@@ -84,6 +84,7 @@ High energy, engineering discipline. Library stack: **Lenis** (smooth scroll) + 
 
 ## Components
 
+- **Menu trigger:** a sun disc cut into three gold shards (`menu-shards-icon.tsx`); on hover and keyboard focus the shards slide in a seamless 3.2 s loop, and settle back to rest on leave. Reduced motion: no loop.
 - **Global nav:** `TRAN NAM PHONG` / `28` monogram left; `ON TRACK · OFF TRACK · GARAGE · CONTACT` right (full-screen navy overlay menu on mobile). Sticky, slim.
 - **Typography hero:** name, role, availability, location and team badge as the first-viewport signal.
 - **Telemetry stat bar:** Geist Mono count-up figures with silver labels.
