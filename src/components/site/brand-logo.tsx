@@ -1,5 +1,5 @@
 /**
- * TNP28 brand wordmark — the angular papaya logo (Tran Nam Phong, race No.28).
+ * TNP28 brand wordmark — the angular accent logo (Tran Nam Phong, race No.28).
  * Raster mark with a transparent background so it sits on any surface; `className`
  * controls the size (use a height + `w-auto` to keep the wide aspect ratio).
  */

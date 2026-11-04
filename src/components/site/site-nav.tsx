@@ -59,9 +59,9 @@ export function SiteNav() {
           >
             <span>Menu</span>
             <span aria-hidden className="flex h-5 w-6 flex-col items-center justify-center gap-[5px]">
-              <span className="h-[2px] w-6 bg-ink transition-colors group-hover:bg-papaya" />
-              <span className="h-[2px] w-6 bg-ink transition-colors group-hover:bg-papaya" />
-              <span className="h-[2px] w-6 bg-papaya" />
+              <span className="h-[2px] w-6 bg-ink transition-colors group-hover:bg-accent" />
+              <span className="h-[2px] w-6 bg-ink transition-colors group-hover:bg-accent" />
+              <span className="h-[2px] w-6 bg-accent" />
             </span>
           </button>
         </nav>

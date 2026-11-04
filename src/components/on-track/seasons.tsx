@@ -27,7 +27,7 @@ export function Seasons() {
             <h3 className="font-display text-xl font-bold uppercase tracking-tight text-ink">
               {s.company}
             </h3>
-            <p className="mt-1 font-mono text-[0.72rem] uppercase tracking-[0.16em] text-papaya">
+            <p className="mt-1 font-mono text-[0.72rem] uppercase tracking-[0.16em] text-accent">
               {s.role}
             </p>
             <p className="mt-1 font-mono text-xs text-muted">{s.period}</p>
@@ -35,7 +35,7 @@ export function Seasons() {
           <ul className="space-y-3">
             {s.bullets.map((b) => (
               <li key={b} className="flex gap-3 text-muted">
-                <span aria-hidden className="mt-2.5 h-1 w-3 shrink-0 bg-papaya" />
+                <span aria-hidden className="mt-2.5 h-1 w-3 shrink-0 bg-accent" />
                 <span className="leading-relaxed">{b}</span>
               </li>
             ))}

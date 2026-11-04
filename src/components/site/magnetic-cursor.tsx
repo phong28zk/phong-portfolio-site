@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 
 /**
- * McLaren-papaya ring cursor that eases toward the pointer and locks onto
+ * Gold ring cursor that eases toward the pointer and locks onto
  * interactive elements ([data-cursor], a, button). Renders invisibly until it
  * confirms a fine pointer with motion allowed, so touch/headless never show a
  * stray ring. The native cursor stays as the real affordance otherwise.
@@ -109,17 +109,17 @@ export function MagneticCursor() {
     >
       <div
         ref={ringRef}
-        className="fixed left-0 top-0 h-9 w-9 rounded-full border border-papaya"
-        style={{ boxShadow: '0 0 18px color-mix(in oklab, var(--color-papaya) 45%, transparent)' }}
+        className="fixed left-0 top-0 h-9 w-9 rounded-full border border-accent"
+        style={{ boxShadow: '0 0 18px color-mix(in oklab, var(--color-accent) 45%, transparent)' }}
       />
-      <div ref={dotRef} className="fixed left-0 top-0 h-1.5 w-1.5 rounded-full bg-papaya-hi" />
+      <div ref={dotRef} className="fixed left-0 top-0 h-1.5 w-1.5 rounded-full bg-accent-hi" />
       {/* Brand chip: a light, padded backdrop so logos with any background read
-          well, ringed in papaya to stay on-system. Always rendered and toggled
+          well, ringed in accent to stay on-system. Always rendered and toggled
           through scale/opacity so the swap stays GPU-cheap and layout-stable. */}
       <div
         ref={logoRef}
-        className="fixed left-0 top-0 flex h-16 w-16 items-center justify-center rounded-md border border-papaya bg-ink p-2"
-        style={{ boxShadow: '0 0 24px color-mix(in oklab, var(--color-papaya) 35%, transparent)' }}
+        className="fixed left-0 top-0 flex h-16 w-16 items-center justify-center rounded-md border border-accent bg-ink p-2"
+        style={{ boxShadow: '0 0 24px color-mix(in oklab, var(--color-accent) 35%, transparent)' }}
       >
         <img ref={logoImgRef} alt="" className="h-full w-full object-contain" />
       </div>

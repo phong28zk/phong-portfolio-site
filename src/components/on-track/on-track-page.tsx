@@ -39,7 +39,7 @@ export function OnTrackPage() {
           <Link
             to="/contact"
             data-cursor
-            className="clip-chamfer btn-hazard inline-flex shrink-0 items-center gap-2 bg-papaya px-6 py-3.5 font-mono text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-ink-pit transition-colors duration-300 hover:bg-papaya-hi"
+            className="clip-chamfer btn-hazard inline-flex shrink-0 items-center gap-2 bg-accent px-6 py-3.5 font-mono text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-ink-pit transition-colors duration-300 hover:bg-accent-hi"
           >
             Get in touch
             <span aria-hidden>&rarr;</span>

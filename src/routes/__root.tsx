@@ -23,7 +23,7 @@ export const Route = createRootRoute({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { name: 'theme-color', content: '#0C0E12' },
+      { name: 'theme-color', content: '#040A1E' },
       { title: siteTitle },
       { name: 'description', content: siteDescription },
       { property: 'og:type', content: 'website' },

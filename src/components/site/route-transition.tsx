@@ -20,18 +20,18 @@ const LOGO_HULL: ReadonlyArray<readonly [number, number]> = [
  * Pit-stop wipe between routes. On navigation an anthracite curtain sweeps up,
  * then a pit-stop beat plays inside it:
  *   - a `PIT STOP` header + live stopwatch counts up to a 2.0–2.5s stop time,
- *   - the No.28 (Papaya orange) rises from below on a back layer,
- *   - the cut-out McLaren dives into the box (top-right) sitting a touch low so
+ *   - the No.28 (gold) rises from below on a back layer,
+ *   - the cut-out car dives into the box (top-right) sitting a touch low so
  *     the 28 reads, holds for the stop, then launches out nose-first to
- *     bottom-left while papaya smoke billows from its rear (upper-right),
- *   - the brand sign-off then lands: a papaya panel with the TNP28 logo. It pops
+ *     bottom-left while accent smoke billows from its rear (upper-right),
+ *   - the brand sign-off then lands: a accent panel with the TNP28 logo. It pops
  *     in with the real black logo on top for a short solid beat; that layer then
  *     hides so the logo strokes become transparent windows (the new page peeks
  *     through the mark).
  *   - the reveal: a SOLID convex banner — the logo's hull — grows from the exact
- *     viewport centre and swallows the whole papaya, so the NEW PAGE (mounted on
+ *     viewport centre and swallows the whole accent, so the NEW PAGE (mounted on
  *     a lower z, behind) is revealed cleanly at 100%. A convex hull is used
- *     because the logo's own strokes can never clear the orange (their negative
+ *     because the logo's own strokes can never clear the gold (their negative
  *     space + the corners only magnify with scale); a convex shape scaled from an
  *     interior point covers everything the instant it passes the corners.
  * The car sits on a higher z-layer than the number, overlapping it at centre.
@@ -50,7 +50,7 @@ export function RouteTransition() {
   // The convex banner polygon inside the SVG mask. It starts collapsed (scale 0)
   // and grows from the viewport centre to swallow the panel for the reveal.
   const koGroupRef = useRef<SVGPolygonElement>(null)
-  // Real black logo that sits over the papaya panel for the short "solid" beat.
+  // Real black logo that sits over the accent panel for the short "solid" beat.
   const solidLogoRef = useRef<SVGImageElement>(null)
   // Holds the in-flight timeline so a rapid re-navigation can kill it before
   // starting a new one — guarantees no layer ever gets stranded visible.
@@ -142,7 +142,7 @@ export function RouteTransition() {
         .to(number, { autoAlpha: 0, yPercent: -30, duration: 0.4, ease: 'power2.in' }, 1.32)
         .to(smoke, { autoAlpha: 0.55, scale: 1.7, duration: 0.5, ease: 'power1.out' }, 1.25)
         .to(smokeExit, { autoAlpha: 0.75, scale: 1.3, duration: 0.5, ease: 'power2.out', stagger: 0.08 }, 1.3)
-        // car has cleared (~1.67). The brand sign-off lands — the papaya panel
+        // car has cleared (~1.67). The brand sign-off lands — the accent panel
         // pops in with the real black TNP28 on top (the "solid" beat).
         .to(header, { autoAlpha: 0, y: -10, duration: 0.22, ease: 'power2.in' }, 1.7)
         .fromTo(
@@ -163,7 +163,7 @@ export function RouteTransition() {
         .to(solidLogo, { autoAlpha: 0, duration: 0.12, ease: 'power1.out' }, 2.5)
         .to(panel, { autoAlpha: 0, duration: 0.32, ease: 'power2.inOut' }, 2.52)
         // SWALLOW: the convex banner hull grows from the viewport centre. Being
-        // convex with the origin inside it, it clears 100% — no orange bays like
+        // convex with the origin inside it, it clears 100% — no gold bays like
         // the letterforms / raw logo strokes leave.
         .to(koGroup, {
           scale: swallowScale,
@@ -194,13 +194,13 @@ export function RouteTransition() {
     >
       {/* frame decor */}
       <div aria-hidden className="bg-telemetry-grid absolute inset-0 opacity-25" />
-      <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-papaya" />
-      <span aria-hidden className="absolute left-8 top-8 h-12 w-12 border-l border-t border-papaya/70" />
-      <span aria-hidden className="absolute bottom-8 right-8 h-12 w-12 border-b border-r border-papaya/70" />
+      <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-accent" />
+      <span aria-hidden className="absolute left-8 top-8 h-12 w-12 border-l border-t border-accent/70" />
+      <span aria-hidden className="absolute bottom-8 right-8 h-12 w-12 border-b border-r border-accent/70" />
 
       {/* PIT STOP header + live stopwatch */}
       <div data-header className="absolute top-[13%] left-1/2 flex -translate-x-1/2 flex-col items-center gap-2" style={{ zIndex: 5 }}>
-        <span className="font-mono text-[0.72rem] uppercase tracking-[0.55em] text-papaya">Pit Stop</span>
+        <span className="font-mono text-[0.72rem] uppercase tracking-[0.55em] text-accent">Pit Stop</span>
         <span data-timer className="font-mono text-[clamp(1.6rem,4.6vw,2.8rem)] font-semibold tabular-nums leading-none text-ink">
           0.00s
         </span>
@@ -216,12 +216,12 @@ export function RouteTransition() {
             key={pos}
             data-smoke
             className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full blur-[42px] ${pos}`}
-            style={{ background: 'radial-gradient(circle, color-mix(in oklab, var(--color-papaya) 16%, transparent), transparent 70%)' }}
+            style={{ background: 'radial-gradient(circle, color-mix(in oklab, var(--color-accent) 16%, transparent), transparent 70%)' }}
           />
         ))}
       </div>
 
-      {/* papaya smoke burst — billows off the rear as the car launches out */}
+      {/* accent smoke burst — billows off the rear as the car launches out */}
       <div aria-hidden className="absolute inset-0">
         {[
           'left-[55%] top-[47%] h-[42vh] w-[42vh]',
@@ -231,7 +231,7 @@ export function RouteTransition() {
             key={pos}
             data-smoke-exit
             className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full blur-[46px] ${pos}`}
-            style={{ background: 'radial-gradient(circle, color-mix(in oklab, var(--color-papaya) 40%, transparent), transparent 72%)' }}
+            style={{ background: 'radial-gradient(circle, color-mix(in oklab, var(--color-accent) 40%, transparent), transparent 72%)' }}
           />
         ))}
       </div>
@@ -239,13 +239,13 @@ export function RouteTransition() {
       {/* No.28 — back layer, rises from below, overlapped by the car */}
       <span
         ref={numberRef}
-        className="font-signature text-[clamp(7rem,24vw,16rem)] leading-none tracking-[0.02em] text-papaya drop-shadow-[0_0_44px_rgba(255,128,0,0.45)]"
+        className="font-signature text-[clamp(7rem,24vw,16rem)] leading-none tracking-[0.02em] text-accent drop-shadow-[0_0_44px_rgba(238,179,0,0.45)]"
         style={{ zIndex: 2 }}
       >
         {driver.number}
       </span>
 
-      {/* cut-out McLaren — front layer, small enough that the 28 reads behind it */}
+      {/* cut-out car — front layer, small enough that the 28 reads behind it */}
       <div
         ref={carRef}
         className="absolute inset-0 flex items-center justify-center will-change-transform"
@@ -265,7 +265,7 @@ export function RouteTransition() {
       </span>
     </div>
 
-    {/* Brand-banner reveal layer. A papaya panel with the TNP28 logo: the real
+    {/* Brand-banner reveal layer. A accent panel with the TNP28 logo: the real
         black logo pops in on top for the solid beat, then hides so the mask's
         logo strokes read as transparent windows (page through the mark). A convex
         banner — the logo's hull — then grows from centre to swallow the panel,
@@ -296,7 +296,7 @@ export function RouteTransition() {
             preserveAspectRatio="xMidYMid meet"
           >
             <defs>
-              {/* white = papaya panel shows; black = transparent hole (backdrop shows) */}
+              {/* white = accent panel shows; black = transparent hole (backdrop shows) */}
               <mask id="route-knockout" maskUnits="userSpaceOnUse" x="0" y="0" width={w} height={h}>
                 <rect x="0" y="0" width={w} height={h} fill="#fff" />
                 {/* detailed TNP28 strokes → transparent windows (brand read on the beat) */}
@@ -312,7 +312,7 @@ export function RouteTransition() {
                 <polygon ref={koGroupRef} points={poly} fill="#000" />
               </mask>
             </defs>
-            <rect x="0" y="0" width={w} height={h} fill="var(--color-papaya)" mask="url(#route-knockout)" />
+            <rect x="0" y="0" width={w} height={h} fill="var(--color-accent)" mask="url(#route-knockout)" />
             {/* solid black TNP28 on top for the readable beat, then hidden */}
             <image
               ref={solidLogoRef}

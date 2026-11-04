@@ -39,8 +39,8 @@ export function RaceResults() {
               onFocus={() => setActive(p.id)}
               className="group grid w-full grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2 py-6 text-left lg:grid-cols-[3rem_minmax(0,1fr)_minmax(13rem,17rem)_12rem] xl:grid-cols-[3rem_minmax(0,1fr)_18rem_12rem]"
             >
-              <span className="font-mono text-xs text-papaya">{p.code}</span>
-              <span className="font-display text-xl font-bold uppercase tracking-normal text-ink transition-colors duration-200 group-hover:text-papaya sm:text-2xl">
+              <span className="font-mono text-xs text-accent">{p.code}</span>
+              <span className="font-display text-xl font-bold uppercase tracking-normal text-ink transition-colors duration-200 group-hover:text-accent sm:text-2xl">
                 {p.name}
               </span>
               <span className="hidden font-mono text-[0.68rem] uppercase tracking-[0.12em] text-muted lg:block">
@@ -55,7 +55,7 @@ export function RaceResults() {
                   <ul className="space-y-3">
                     {p.bullets.map((b) => (
                       <li key={b} className="flex gap-3 text-muted">
-                        <span aria-hidden className="mt-2.5 h-1 w-3 shrink-0 bg-papaya" />
+                        <span aria-hidden className="mt-2.5 h-1 w-3 shrink-0 bg-accent" />
                         <span className="leading-relaxed">{b}</span>
                       </li>
                     ))}
@@ -63,7 +63,7 @@ export function RaceResults() {
                   <div className="flex flex-col gap-5">
                     <div>
                       <p className="font-mono text-[0.62rem] uppercase tracking-[0.24em] text-silver">Outcome</p>
-                      <p className="mt-1 font-mono text-sm text-papaya">{p.outcome}</p>
+                      <p className="mt-1 font-mono text-sm text-accent">{p.outcome}</p>
                     </div>
                     <div>
                       <p className="font-mono text-[0.62rem] uppercase tracking-[0.24em] text-silver">Stack</p>

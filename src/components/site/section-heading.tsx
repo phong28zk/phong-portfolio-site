@@ -15,7 +15,7 @@ export function SectionHeading({
     <div className="mb-12 max-w-2xl">
       <p
         data-reveal
-        className={`mb-3 font-mono text-xs uppercase tracking-[0.3em] ${light ? 'text-papaya-dim' : 'text-papaya'}`}
+        className={`mb-3 font-mono text-xs uppercase tracking-[0.3em] ${light ? 'text-accent-dim' : 'text-accent'}`}
       >
         {code}
       </p>

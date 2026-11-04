@@ -16,7 +16,7 @@ export function PitLaneStub({
     <main className="relative flex min-h-screen flex-col items-center justify-center bg-bg px-6 text-center">
       <div aria-hidden className="bg-telemetry-grid pointer-events-none absolute inset-0 opacity-40 [mask-image:radial-gradient(ellipse_at_center,#000,transparent_70%)]" />
       <div className="relative z-[2] flex flex-col items-center">
-        <p className="font-mono text-xs uppercase tracking-[0.3em] text-papaya">{code}</p>
+        <p className="font-mono text-xs uppercase tracking-[0.3em] text-accent">{code}</p>
         <h1 className="mt-4 font-display text-[clamp(2.5rem,7vw,5rem)] font-extrabold uppercase tracking-[-0.03em] text-ink">
           {title}
         </h1>

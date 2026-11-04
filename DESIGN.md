@@ -1,12 +1,12 @@
 # Design
 
 > Seed design system for the Tran Nam Phong "No. 28 / Frontend Developer | Forward Deployed AI Engineer" portfolio.
-> Identity: **McLaren MCL40-inspired** (McLaren papaya orange on anthracite black, silver trim). Structure: **developer portfolio with motorsport-grade precision**.
-> Re-run `/impeccable document` once real tokens ship in code to capture the as-built system.
+> Identity: **Red Bull RB22-inspired** (deep navy surfaces, gold accent, red as a rare second voice, silver trim). Structure: **developer portfolio with motorsport-grade precision**.
+> Unofficial fan-made portfolio, not affiliated with Red Bull. Tokens live in `src/styles.css` (`@theme`); this file explains the intent behind them.
 
 ## Visual Theme
 
-A drenched anthracite technical workspace lit by a single signature color: **McLaren papaya orange**. The surface is dark almost everywhere; papaya is the energy, silver is the trim, off-white is the voice. It should feel like a telemetry HUD: machined, aerodynamic, instrument-grade. Confidence comes from contrast and precision, not from decoration.
+A drenched navy technical workspace lit by one signature color: **RB22 gold**. The surface is dark almost everywhere; gold is the energy, silver is the trim, off-white is the voice, and red appears only as fills and large shapes (hazard stripe, logo shards). It should feel like a telemetry HUD: machined, aerodynamic, instrument-grade. Confidence comes from contrast and precision, not from decoration.
 
 One recurring number anchors the brand: **28** (from `phong28zk`). It appears as a livery mark, a section index, and the loader glyph. The developer title is **"FRONTEND DEVELOPER | FORWARD DEPLOYED AI ENGINEER"**.
 
@@ -14,41 +14,44 @@ Theme is **committed dark** (one drenched dark world) with a single optional **p
 
 ## Color Palette
 
-OKLCH is the source format; hex in comments is the visual target. Papaya is **accent + large type only**, never small body copy.
+OKLCH is the source format; hex in comments is the visual target. Gold is **accent + large type only**, never small body copy. Red is **fills and large shapes only**.
 
 ```css
-:root {
-  /* base surfaces — anthracite black, faint cool tint, NOT green/warm */
-  --bg:         oklch(0.15 0.004 255);  /* #0C0E12  page background */
-  --bg-2:       oklch(0.185 0.005 255); /* #14161B  carbon panel */
-  --surface:    oklch(0.23 0.007 255);  /* #1B1E25  raised surface / cards (use sparingly) */
-  --line:       oklch(0.32 0.008 255);  /* #2B2F38  hairline, grid, table rules */
+@theme {
+  /* base surfaces — deep navy */
+  --color-bg:       oklch(0.15 0.045 265);  /* #040A1E  page background */
+  --color-bg-2:     oklch(0.185 0.05 265);  /* #081129  panel */
+  --color-surface:  oklch(0.23 0.055 265);  /* #101B37  raised surface (use sparingly) */
+  --color-line:     oklch(0.33 0.06 265);   /* #263454  hairline, grid, table rules */
 
   /* ink */
-  --ink:        oklch(0.97 0.002 255);  /* #F4F5F6  primary text */
-  --muted:      oklch(0.74 0.006 255);  /* #A8ABB2  grey secondary text */
-  --silver:     oklch(0.83 0.005 255);  /* #C7C9CE  chrome trim, dividers, captions */
+  --color-ink:      oklch(0.97 0.008 265);  /* #F2F5FB  primary text */
+  --color-muted:    oklch(0.76 0.03 265);   /* #A8B1C5  secondary text */
+  --color-silver:   oklch(0.84 0.02 265);   /* #C4CBD8  chrome trim, captions */
 
-  /* signature — McLaren papaya */
-  --papaya:     oklch(0.75 0.190 50);   /* #FF8000  brand accent */
-  --papaya-hi:  oklch(0.82 0.165 58);   /* #FFA64D  hover / glow / focus */
-  --papaya-dim: oklch(0.56 0.120 50);   /* #A85D1A  muted papaya, inactive, underlays */
+  /* signature — RB22 gold */
+  --color-accent:     oklch(0.8 0.15 85);   /* brand accent */
+  --color-accent-hi:  oklch(0.86 0.15 90);  /* #F7CC4B  hover / glow / focus */
+  --color-accent-dim: oklch(0.58 0.12 80);  /* #9F7100  muted gold, inactive, underlays */
+
+  /* RB22 red — fills and large shapes only */
+  --color-rb-red:   oklch(0.58 0.23 27);    /* #E3121E  hazard stripe, logo shards */
 
   /* pit-light section (cool silver — explicitly NOT cream/beige) */
-  --pit:        oklch(0.94 0.003 255);  /* #ECEDF0  light surface */
-  --ink-on-pit: oklch(0.18 0.006 255);  /* #14171D  text on light */
+  --color-pit:      oklch(0.94 0.01 265);
+  --color-ink-pit:  oklch(0.18 0.04 265);
 }
 ```
 
-**Contrast (verified targets):** `--ink` on `--bg` ≈ 17:1. `--muted` on `--bg` ≈ 7:1. `--papaya` on `--bg` ≈ 8:1 (safe for large/accent, fine as a link). `--ink-on-pit` on `--pit` ≈ 14:1. Placeholder text uses `--muted`, never lighter.
+**Contrast (measured):** `ink` on `bg` 18.08:1. `muted` on `bg` 9.18:1. `accent` on `bg` ≈ 10.4:1 (safe for accent text and large type). `accent-dim` on `bg` 4.53:1 (passes AA for text, used for outlines and inactive states). `rb-red` on `bg` 4.10:1 and `ink` on `rb-red` 4.41:1: below AA for small text, so red never carries small copy. Placeholder text uses `muted`, never lighter.
 
-**Color strategy:** Committed / Drenched. Papaya carries the brand; do not hedge it with a second accent (no extra blue/cyan). One color, everywhere it counts.
+**Color strategy:** Committed / Drenched. Gold carries the brand; red is a rare second voice, never body text. The hazard stripe alternates gold and red.
 
 ## Typography
 
 Three families plus one signature display face, each off the reflex-reject list.
 
-- **Signature — `SBB Papaya`.** The oversized statement face: the `TRAN NAM PHONG` hero name, the page section words (`ON TRACK`, `OFF TRACK`, `GARAGE`) and the `28` transition glyph. Stylized and angular — reserved for short, large words only; never long phrases or body, where legibility suffers. Single weight; scale carries the weight. Tracking `+0.01em` to `+0.02em`.
+- **Signature — `SBB Papaya`** (font file name only; the face is unrelated to the old orange theme). The oversized statement face: the `TRAN NAM PHONG` hero name, the page section words (`ON TRACK`, `OFF TRACK`, `GARAGE`) and the `28` transition glyph. Stylized and angular — reserved for short, large words only; never long phrases or body, where legibility suffers. Single weight; scale carries the weight. Tracking `+0.01em` to `+0.02em`.
 - **Display — `Archivo` (variable, Expanded + Black 800–900).** Structural uppercase: nav wordmark, on-page section headings (`FEATURED PRODUCTS`, `EXPERIENCE`, `HALL OF FAME`), the footer sign-off (`ALWAYS PUSHING.`) and `THE DEVELOPER`. Wide, machined, signage-grade. Tracking `-0.02em` to `-0.03em`.
 - **Body / UI — `Mona Sans` (variable, 400–700).** Paragraphs, labels, nav, buttons. Technical neutral grotesque (GitHub's type — thematically right for a developer, distinct from Inter/DM/Plus Jakarta).
 - **Mono / telemetry — `Geist Mono` (400–600).** Stat readouts, timestamps, data labels, dates, counts and compact UI codes. This is the HUD voice.
@@ -73,19 +76,19 @@ No tracked uppercase eyebrow over every section. Section identity comes from the
 
 High energy, engineering discipline. Library stack: **Lenis** (smooth scroll) + **GSAP/ScrollTrigger** (reveals, pins, count-ups). Ease with `expo`/`quart` out curves; no bounce, no elastic.
 
-- **Page transitions — "PIT STOP":** an anthracite curtain sweeps up into a pit-stop beat — a `PIT STOP` header + live stopwatch counts to a 2.0–2.5s stop time; the cut-out **McLaren MCL40** dives into the box (top-right) over the **No.28** (Papaya orange, lower z-layer, rising from below), holds for the stop, then launches out nose-first to bottom-left with a **papaya smoke burst**; the clock freezes and **`PERFECT PITSTOP`** flashes before the curtain reveals the page. Motion blur + diagonal speed lines throughout. Car is small enough that the 28 reads behind it.
-- **Magnetic custom cursor:** a papaya ring/dot that scales and pulls toward interactive elements. Hover over large type = subtle magnetic letter pull.
+- **Page transitions — "PIT STOP":** a navy curtain sweeps up into a pit-stop beat — a `PIT STOP` header + live stopwatch counts to a 2.0–2.5s stop time; the cut-out car dives into the box (top-right) over the **No.28** (gold, lower z-layer, rising from below), holds for the stop, then launches out nose-first to bottom-left with a **gold smoke burst**; the clock freezes and **`PERFECT PITSTOP`** flashes before the curtain reveals the page. Motion blur + diagonal speed lines throughout. Car is small enough that the 28 reads behind it.
+- **Magnetic custom cursor:** a gold ring/dot that scales and pulls toward interactive elements. Hover over large type = subtle magnetic letter pull.
 - **Telemetry counters:** career stats count up on scroll-into-view (`2`, `4`, `$20M`, `45+`).
-- **Product rows hover:** table rows reveal product detail on hover/tap with a teal row highlight.
+- **Product rows hover:** table rows reveal product detail on hover/tap with a gold row index. Rows open only on real pointer movement and never while the page is scrolling, so a parked cursor cannot reflow the list mid-scroll.
 - **Reduced motion:** every one of the above has a `prefers-reduced-motion: reduce` fallback — instant reveals, native scroll, no cursor takeover, counters render final value.
 
 ## Components
 
-- **Global nav:** `TRAN NAM PHONG` / `28` monogram left; `ON TRACK · OFF TRACK · GARAGE · CONTACT` right (full-screen teal overlay menu on mobile). Sticky, slim.
+- **Global nav:** `TRAN NAM PHONG` / `28` monogram left; `ON TRACK · OFF TRACK · GARAGE · CONTACT` right (full-screen navy overlay menu on mobile). Sticky, slim.
 - **Typography hero:** name, role, availability, location and team badge as the first-viewport signal.
 - **Telemetry stat bar:** Geist Mono count-up figures with silver labels.
 - **`Featured Products` table:** projects as compact product rows (code, project, stack, outcome, year) with hover-reveal detail.
-- **`HALL OF FAME` grid:** the GARAGE — tech stack as a grid of "kit" tiles (Frontend, State/Forms, Platform/Web3, Tooling/Agents), teal hover.
+- **`HALL OF FAME` grid:** the GARAGE — tech stack as a grid of "kit" tiles (Frontend, State/Forms, Platform/Web3, Tooling/Agents), gold hover.
 - **Experience:** Twendee / Tinasoft / Viettel as alternating bands with role, dates, contributions.
 - **`OFF TRACK` (pit-light):** bio, open-source (ckforensics), education (PTIT), awards, the human side.
 - **Footer:** oversized line ("ALWAYS PUSHING."), pages, socials (GitHub, LinkedIn), `GET IN TOUCH`, copyright.
@@ -94,10 +97,10 @@ High energy, engineering discipline. Library stack: **Lenis** (smooth scroll) + 
 ## Imagery & Iconography
 
 - **No. 28 livery mark** and **TNP monogram** — the logo system and primary visual.
-- **Cut-out McLaren MCL40** (`/media/mclaren-car.webp`, bg removed via rembg isnet+alpha-matting, sharpened, ~230KB) — the transition hero asset.
+- **Transition car** (`/media/mclaren-car.webp`, cut-out PNG with transparent background, ~230KB). The file is still the earlier McLaren photo and is being replaced by an RB22 asset; until then it is the one element that does not match the Red Bull identity.
 - **Track-line SVG motifs**, telemetry/HUD graphic elements, carbon-weave texture at low opacity on panels.
 - **Avoid:** stock "developer at laptop" photos, generic 3D blobs, gradient-mesh backgrounds, emoji icons.
 
 ## Brand Motifs (recurring)
 
-`28` · `FRONTEND DEVELOPER | FORWARD DEPLOYED AI ENGINEER` · `ON TRACK / OFF TRACK` · papaya glow · telemetry readouts · McLaren livery wipe with the diving car.
+`28` · `FRONTEND DEVELOPER | FORWARD DEPLOYED AI ENGINEER` · `ON TRACK / OFF TRACK` · gold glow · telemetry readouts · navy livery wipe with the diving car.

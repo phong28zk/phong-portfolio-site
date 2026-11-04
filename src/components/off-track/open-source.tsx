@@ -8,13 +8,13 @@ export function OpenSource() {
         <h3 className="font-display text-3xl font-extrabold uppercase tracking-tight text-ink sm:text-4xl">
           {openSource.name}
         </h3>
-        <p className="font-mono text-xs uppercase tracking-[0.18em] text-papaya">{openSource.role}</p>
+        <p className="font-mono text-xs uppercase tracking-[0.18em] text-accent">{openSource.role}</p>
       </div>
 
       <ul className="mt-7 max-w-2xl space-y-3">
         {openSource.bullets.map((b) => (
           <li key={b} className="flex gap-3 text-muted">
-            <span aria-hidden className="mt-2.5 h-1 w-3 shrink-0 bg-papaya" />
+            <span aria-hidden className="mt-2.5 h-1 w-3 shrink-0 bg-accent" />
             <span className="leading-relaxed">{b}</span>
           </li>
         ))}
@@ -33,7 +33,7 @@ export function OpenSource() {
           target="_blank"
           rel="noreferrer"
           data-cursor
-          className="inline-flex items-center gap-2 font-mono text-[0.74rem] uppercase tracking-[0.16em] text-papaya underline-offset-8 transition-colors duration-200 hover:text-papaya-hi hover:underline"
+          className="inline-flex items-center gap-2 font-mono text-[0.74rem] uppercase tracking-[0.16em] text-accent underline-offset-8 transition-colors duration-200 hover:text-accent-hi hover:underline"
         >
           View on GitHub
           <span aria-hidden>&rarr;</span>

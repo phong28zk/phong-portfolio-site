@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router'
 import { driver, navLinks } from '../../content/driver'
 
 const linkClass =
-  'font-mono text-sm text-muted transition-colors duration-200 hover:text-papaya'
+  'font-mono text-sm text-muted transition-colors duration-200 hover:text-accent'
 
 /** Reusable site footer: sign-off, page + social links, copyright. */
 export function SiteFooter() {
@@ -59,7 +59,7 @@ export function SiteFooter() {
           <span className="flex items-center gap-3">
             <span>{driver.location}</span>
             <span className="text-line">/</span>
-            <span className="text-papaya">No.{driver.number}</span>
+            <span className="text-accent">No.{driver.number}</span>
           </span>
         </div>
       </div>

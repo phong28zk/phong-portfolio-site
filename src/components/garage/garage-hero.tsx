@@ -6,7 +6,7 @@ const total = kit.reduce((n, g) => n + g.items.length, 0)
 export function GarageHero() {
   return (
     <header className="relative mx-auto max-w-7xl px-6 pt-10 pb-12 sm:px-10">
-      <p data-reveal className="font-mono text-xs uppercase tracking-[0.3em] text-papaya">
+      <p data-reveal className="font-mono text-xs uppercase tracking-[0.3em] text-accent">
         Garage // the kit
       </p>
       <h1

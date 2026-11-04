@@ -1,4 +1,4 @@
-// GARAGE: the tech kit, grouped. `core` marks the main tools (papaya fill).
+// GARAGE: the tech kit, grouped. `core` marks the main tools (accent fill).
 // Sourced from the CV's Core Technical Strengths.
 
 export type KitItem = { name: string; core?: boolean }

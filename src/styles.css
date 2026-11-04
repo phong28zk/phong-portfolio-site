@@ -11,28 +11,30 @@
 }
 
 /*
-  McLaren MCL40-inspired developer portfolio identity.
-  Tokens mirror DESIGN.md. Papaya orange is accent + large type only, never small
-  body copy. Surfaces are neutral anthracite (cool, never green/warm) so the
-  single papaya accent carries the whole brand.
+  Red Bull RB22-inspired developer portfolio identity.
+  Tokens mirror DESIGN.md. Gold is the accent + large type only, never small
+  body copy; red is for fills and large shapes. Surfaces are deep navy so the
+  gold carries the brand and the red stays a rare second voice.
 */
 @theme {
-  --color-bg: oklch(0.15 0.004 255);
-  --color-bg-2: oklch(0.185 0.005 255);
-  --color-surface: oklch(0.23 0.007 255);
-  --color-line: oklch(0.32 0.008 255);
+  --color-bg: oklch(0.15 0.045 265); /* #040A1E */
+  --color-bg-2: oklch(0.185 0.05 265); /* #081129 */
+  --color-surface: oklch(0.23 0.055 265); /* #101B37 */
+  --color-line: oklch(0.33 0.06 265); /* #263454 */
 
-  --color-ink: oklch(0.97 0.002 255);
-  --color-muted: oklch(0.74 0.006 255);
-  --color-silver: oklch(0.83 0.005 255);
+  --color-ink: oklch(0.97 0.008 265); /* #F2F5FB */
+  --color-muted: oklch(0.76 0.03 265); /* #A8B1C5 */
+  --color-silver: oklch(0.84 0.02 265); /* #C4CBD8 */
 
-  /* McLaren papaya — #FF8000 target. Accent + large type only. */
-  --color-papaya: oklch(0.75 0.19 50);
-  --color-papaya-hi: oklch(0.82 0.165 58);
-  --color-papaya-dim: oklch(0.56 0.12 50);
+  /* RB22 gold — accent + large type only. */
+  --color-accent: oklch(0.8 0.15 85);
+  --color-accent-hi: oklch(0.86 0.15 90); /* #F7CC4B */
+  --color-accent-dim: oklch(0.58 0.12 80); /* #9F7100 */
+  /* RB22 red — fills and large shapes only (4.1:1 on --color-bg). */
+  --color-rb-red: oklch(0.58 0.23 27); /* #E3121E */
 
-  --color-pit: oklch(0.94 0.003 255);
-  --color-ink-pit: oklch(0.18 0.006 255);
+  --color-pit: oklch(0.94 0.01 265);
+  --color-ink-pit: oklch(0.18 0.04 265);
 
   --font-display: 'Archivo Variable', system-ui, sans-serif;
   --font-sans: 'Mona Sans Variable', system-ui, sans-serif;
@@ -70,11 +72,11 @@
     overflow-x: hidden;
   }
   ::selection {
-    background: var(--color-papaya);
+    background: var(--color-accent);
     color: var(--color-bg);
   }
   :focus-visible {
-    outline: 2px solid var(--color-papaya);
+    outline: 2px solid var(--color-accent);
     outline-offset: 3px;
     border-radius: 2px;
   }
@@ -91,17 +93,17 @@
   /* Outlined display text (the giant 28 plate). Solid fallback if stroke unsupported. */
   .text-stroke {
     color: transparent;
-    -webkit-text-stroke: 1.5px var(--color-papaya-dim);
+    -webkit-text-stroke: 1.5px var(--color-accent-dim);
   }
   .text-stroke-silver {
     color: transparent;
     -webkit-text-stroke: 1.5px color-mix(in oklab, var(--color-silver) 35%, transparent);
   }
-  /* McLaren angular button: two opposite corners sliced (top-left + bottom-right). */
+  /* Angular button: two opposite corners sliced (top-left + bottom-right). */
   .clip-chamfer {
     clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
   }
-  /* Racing hazard underline (orange/black diagonal) that wipes up from the
+  /* Racing hazard underline (gold/red diagonal) that wipes up from the
      bottom on hover/active, then keeps a continuous barber-pole march. */
   .btn-hazard {
     position: relative;
@@ -113,7 +115,7 @@
     right: 0;
     bottom: 0;
     height: 4px;
-    background-image: repeating-linear-gradient(-45deg, var(--color-papaya) 0 6px, #0a0c10 6px 12px);
+    background-image: repeating-linear-gradient(-45deg, var(--color-accent) 0 6px, var(--color-rb-red) 6px 12px);
     /* The 12px diagonal period projects to ~17px on the x/y axes (12 / sin45),
        so a 17px tile + 17px position shift loops the march seamlessly. */
     background-size: 17px 17px;
@@ -171,12 +173,12 @@
 }
 
 /* Status dot pulse (decorative, suppressed under reduced motion) */
-@keyframes petronas-pulse {
+@keyframes status-pulse {
   0%, 100% { opacity: 1; transform: scale(1); }
   50% { opacity: 0.35; transform: scale(0.7); }
 }
 .anim-pulse {
-  animation: petronas-pulse 1.8s var(--ease-out-quart) infinite;
+  animation: status-pulse 1.8s var(--ease-out-quart) infinite;
 }
 
 /* Barber-pole drift for the hazard underline. One full 17px tile per loop so

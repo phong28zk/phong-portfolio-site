@@ -19,7 +19,7 @@ export function EducationHonours() {
         <ul className="mt-4 space-y-3.5">
           {honours.map((h) => (
             <li key={h} className="flex gap-3 text-ink">
-              <span aria-hidden className="mt-2.5 h-1 w-3 shrink-0 bg-papaya" />
+              <span aria-hidden className="mt-2.5 h-1 w-3 shrink-0 bg-accent" />
               <span>{h}</span>
             </li>
           ))}

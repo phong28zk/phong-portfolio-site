@@ -9,7 +9,7 @@ export function TelemetryBar() {
       className="border-t border-line/70 pt-5"
       aria-label="Career telemetry"
     >
-      <p className="mb-4 font-mono text-[0.62rem] uppercase tracking-[0.32em] text-papaya">
+      <p className="mb-4 font-mono text-[0.62rem] uppercase tracking-[0.32em] text-accent">
         Telemetry // session 2024&ndash;26
       </p>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-3 lg:flex lg:items-end lg:justify-between lg:gap-0">

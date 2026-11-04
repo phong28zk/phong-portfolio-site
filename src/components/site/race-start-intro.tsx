@@ -107,9 +107,9 @@ export function RaceStartIntro() {
       style={{ zIndex: 90 }}
     >
       {/* cinematic light + vignette */}
-      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 60% 52% at 50% 40%, color-mix(in oklab, var(--color-papaya) 7%, transparent), transparent 70%)' }} />
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 60% 52% at 50% 40%, color-mix(in oklab, var(--color-accent) 7%, transparent), transparent 70%)' }} />
       <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse at center, transparent 42%, rgba(0,0,0,0.78) 100%)' }} />
-      <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-papaya" />
+      <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-accent" />
 
       {/* the gantry: brand panel + connecting bar + five light pods */}
       <div data-gantry className="relative z-[2] flex flex-col items-center will-change-transform">
@@ -118,7 +118,7 @@ export function RaceStartIntro() {
           className="mb-5 rounded-md px-9 py-2.5"
           style={{ background: 'linear-gradient(180deg,#101013,#050506)', boxShadow: '0 8px 22px rgba(0,0,0,0.55)', border: '1px solid rgba(255,255,255,0.06)' }}
         >
-          <span className="font-signature text-3xl leading-none tracking-[0.06em] text-papaya drop-shadow-[0_0_18px_rgba(255,128,0,0.5)] sm:text-4xl">28</span>
+          <span className="font-signature text-3xl leading-none tracking-[0.06em] text-accent drop-shadow-[0_0_18px_rgba(238,179,0,0.5)] sm:text-4xl">28</span>
         </div>
 
         <div className="relative flex items-start gap-3 sm:gap-5">
@@ -154,7 +154,7 @@ export function RaceStartIntro() {
 
       {/* the line — appears as the lights go out */}
       <div data-go className="relative z-[2] flex flex-col items-center gap-2 text-center opacity-0 will-change-transform">
-        <span className="font-signature text-[clamp(2.2rem,8.5vw,5.5rem)] uppercase leading-none tracking-[0.02em] text-papaya drop-shadow-[0_0_34px_rgba(255,128,0,0.55)]">
+        <span className="font-signature text-[clamp(2.2rem,8.5vw,5.5rem)] uppercase leading-none tracking-[0.02em] text-accent drop-shadow-[0_0_34px_rgba(238,179,0,0.55)]">
           It&rsquo;s Lights Out
         </span>
         <span className="font-mono text-[clamp(0.72rem,2.2vw,1.1rem)] uppercase tracking-[0.44em] text-silver">

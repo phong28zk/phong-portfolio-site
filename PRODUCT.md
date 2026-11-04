@@ -14,7 +14,7 @@ brand
 
 ## Product Purpose
 
-A personal portfolio for **Tran Nam Phong** — "Frontend Developer | Forward Deployed AI Engineer", No. **28** — built as a high-performance developer portfolio with Mercedes AMG Petronas-inspired visual language. It is developer-first: a typography-led hero, telemetry-style career stats, a `Featured Products` table of shipped products (MoneyFi, Shiru, TWDAgentsHub, ckforensics), a `GARAGE` of his frontend and agentic tooling stack, and an `OFF TRACK` human side.
+A personal portfolio for **Tran Nam Phong** — "Frontend Developer | Forward Deployed AI Engineer", No. **28** — built as a high-performance developer portfolio with a Red Bull RB22-inspired visual language (an unofficial fan-made site, not affiliated with Red Bull). It is developer-first: a typography-led hero, telemetry-style career stats, a `Featured Products` table of shipped products (MoneyFi, Shiru, TWDAgentsHub, ckforensics), a `GARAGE` of his frontend and agentic tooling stack, and an `OFF TRACK` human side.
 
 The visual framing makes the portfolio memorable in a sea of dark-mode card grids, while every flourish stays anchored to verifiable work. Success = a hiring manager remembers the developer, trusts the numbers, and sends the message.
 
@@ -28,7 +28,7 @@ The voice is a senior frontend engineer's calm crossed with a forward-deployed b
 
 - **Generic dark dev-portfolio.** Near-black + one purple gradient + a grid of identical project cards + a hero metric template. The default GitHub-bio look. We are the opposite of forgettable.
 - **AI-SaaS cream / editorial template.** Warm-neutral background, tiny tracked uppercase eyebrows over every section, editorial-serif italic headings. The saturated 2026 AI default. Never.
-- **A 1:1 clone of the Lando Norris site.** It is a reference for *structure and quality bar*, not a skin to copy. The identity is Mercedes AMG Petronas-inspired (teal / near-black / silver), the content is Phong's, and the signature number is 28. It must feel like Phong, not like a re-themed Lando page.
+- **A 1:1 clone of the Lando Norris site.** It is a reference for *structure and quality bar*, not a skin to copy. The identity is Red Bull RB22-inspired (navy / gold / silver, red as a rare accent), the content is Phong's, and the signature number is 28. It must feel like Phong, not like a re-themed Lando page.
 
 ## Design Principles
 
@@ -40,8 +40,8 @@ The voice is a senior frontend engineer's calm crossed with a forward-deployed b
 
 ## Accessibility & Inclusion
 
-- Target **WCAG 2.2 AA**. Body text ≥ 4.5:1, large text ≥ 3:1 against its background (teal-on-near-black and off-white-on-near-black both clear it comfortably; teal is reserved for accents and large type, never small body copy).
+- Target **WCAG 2.2 AA**. Body text ≥ 4.5:1, large text ≥ 3:1 against its background (gold-on-navy and off-white-on-navy both clear it comfortably; gold is reserved for accents and large type, never small body copy; red is below AA for small text, so it is used for fills and large shapes only).
 - **Reduced motion is mandatory, not optional.** This is a motion-heavy site (smooth scroll, page-transition wipes, magnetic cursor, count-up telemetry). Every animation needs a `prefers-reduced-motion: reduce` path: instant section reveals, no cursor takeover, no scroll hijack beyond native.
-- Full keyboard operability and visible focus states (teal focus ring). The custom cursor never removes native affordances; links and buttons stay real, labelled, and tabbable.
+- Full keyboard operability and visible focus states (gold focus ring). The custom cursor never removes native affordances; links and buttons stay real, labelled, and tabbable.
 - Content visible by default; reveal animations only enhance an already-rendered state, so headless renderers and hidden tabs never ship a blank section.
 - Respect screen readers: visible labels and `aria-label`s stay literal ("Selected projects", "Contact"), so the theme never obscures meaning.

@@ -23,7 +23,7 @@ export function ContactHero() {
 
   return (
     <section className="mx-auto w-full max-w-7xl px-6 py-12 sm:px-10">
-      <p data-reveal className="font-mono text-xs uppercase tracking-[0.3em] text-papaya">
+      <p data-reveal className="font-mono text-xs uppercase tracking-[0.3em] text-accent">
         Contact // No.{driver.number}
       </p>
 
@@ -32,7 +32,7 @@ export function ContactHero() {
         className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[0.72rem] uppercase tracking-[0.2em] text-muted"
       >
         <span className="flex items-center gap-2 text-ink">
-          <span className="anim-pulse inline-block h-2 w-2 rounded-full bg-papaya" />
+          <span className="anim-pulse inline-block h-2 w-2 rounded-full bg-accent" />
           {driver.status}
         </span>
         <span className="text-line">/</span>
@@ -43,7 +43,7 @@ export function ContactHero() {
         data-reveal
         data-cursor
         href={`mailto:${driver.email}`}
-        className="mt-10 block font-mono lowercase text-papaya [overflow-wrap:anywhere] text-[clamp(1.15rem,5.6vw,3.5rem)] leading-[1.05] tracking-tight transition-colors duration-200 hover:text-papaya-hi"
+        className="mt-10 block font-mono lowercase text-accent [overflow-wrap:anywhere] text-[clamp(1.15rem,5.6vw,3.5rem)] leading-[1.05] tracking-tight transition-colors duration-200 hover:text-accent-hi"
       >
         {driver.email}
       </a>
@@ -52,7 +52,7 @@ export function ContactHero() {
         <a
           href={`mailto:${driver.email}`}
           data-cursor
-          className="clip-chamfer btn-hazard inline-flex items-center gap-2 bg-papaya px-6 py-3.5 font-mono text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-ink-pit transition-colors duration-300 hover:bg-papaya-hi"
+          className="clip-chamfer btn-hazard inline-flex items-center gap-2 bg-accent px-6 py-3.5 font-mono text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-ink-pit transition-colors duration-300 hover:bg-accent-hi"
         >
           Send an email
           <span aria-hidden>&rarr;</span>
@@ -81,7 +81,7 @@ export function ContactHero() {
               target={s.href.startsWith('http') ? '_blank' : undefined}
               rel="noreferrer"
               data-cursor
-              className="mt-1.5 block font-mono text-sm text-ink [overflow-wrap:anywhere] transition-colors duration-200 hover:text-papaya"
+              className="mt-1.5 block font-mono text-sm text-ink [overflow-wrap:anywhere] transition-colors duration-200 hover:text-accent"
             >
               {s.value}
             </a>

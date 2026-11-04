@@ -75,12 +75,12 @@ function RollingLink({ to, label, onClose }: RollingLinkProps) {
       onClick={onClose}
       data-cursor
       data-line
-      activeProps={{ className: 'is-active text-papaya' }}
+      activeProps={{ className: 'is-active text-accent' }}
       // Stylized SBB Papaya (font-signature) for the big words — the face is
       // angular and runs wide, so the clamp tops out lower than the Archivo
       // version and nowrap guards the longest labels ("ON TRACK"/"OFF TRACK")
       // against breaking to two lines (also keeps the char run on one row).
-      className="btn-hazard group/link relative block w-fit whitespace-nowrap font-signature text-[clamp(2.25rem,6.5vw,5rem)] uppercase leading-[0.95] tracking-[0.005em] text-ink transition-colors duration-300 ease-out will-change-transform hover:text-papaya"
+      className="btn-hazard group/link relative block w-fit whitespace-nowrap font-signature text-[clamp(2.25rem,6.5vw,5rem)] uppercase leading-[0.95] tracking-[0.005em] text-ink transition-colors duration-300 ease-out will-change-transform hover:text-accent"
     >
       {toChars(label).map((char, i) => (
         // Per-char clipping window; the inner holds two stacked copies so the
@@ -117,9 +117,9 @@ type FullscreenMenuProps = {
 }
 
 /**
- * Full-screen navigation overlay (landonorris.com spirit, McLaren-papaya theme),
+ * Full-screen navigation overlay (landonorris.com spirit, Red Bull gold-on-navy theme),
  * used on BOTH desktop and mobile. Anthracite panel + faint telemetry grid +
- * papaya top hairline. On open the panel curtains down (clip-path) and the big
+ * accent top hairline. On open the panel curtains down (clip-path) and the big
  * SBB Papaya links stagger up out of an overflow mask; close reverses it.
  *
  * Robustness lives in the parent <SiteNav>: body-scroll-lock, Escape-to-close,
@@ -197,12 +197,12 @@ export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
     >
       {/* Anthracite panel that performs the clip-path curtain reveal. */}
       <div data-panel className="absolute inset-0 flex flex-col overflow-hidden bg-bg">
-        {/* faint engineering grid + papaya top hairline */}
+        {/* faint engineering grid + accent top hairline */}
         <div
           aria-hidden
           className="bg-telemetry-grid pointer-events-none absolute inset-0 opacity-20 [mask-image:radial-gradient(ellipse_at_top,#000,transparent_78%)]"
         />
-        <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-papaya" />
+        <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-accent" />
 
         {/* top bar: wordmark + close */}
         <header data-corner className="relative flex items-center justify-between px-6 py-5 sm:px-10">
@@ -212,7 +212,7 @@ export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
             onClick={onClose}
             aria-label="Close menu"
             data-cursor
-            className="font-mono text-[0.72rem] uppercase tracking-[0.2em] text-muted transition-colors hover:text-papaya"
+            className="font-mono text-[0.72rem] uppercase tracking-[0.2em] text-muted transition-colors hover:text-accent"
           >
             Close &times;
           </button>
@@ -243,7 +243,7 @@ export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
               href={`mailto:${driver.email}`}
               onClick={onClose}
               data-cursor
-              className="text-papaya transition-colors hover:text-papaya-hi [overflow-wrap:anywhere]"
+              className="text-accent transition-colors hover:text-accent-hi [overflow-wrap:anywhere]"
             >
               {driver.email}
             </a>

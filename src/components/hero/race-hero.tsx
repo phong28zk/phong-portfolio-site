@@ -26,7 +26,7 @@ export function RaceHero() {
     >
       {/* atmosphere */}
       <div aria-hidden className="bg-telemetry-grid pointer-events-none absolute inset-0 opacity-[0.5] [mask-image:radial-gradient(ellipse_at_60%_30%,#000,transparent_75%)]" />
-      <div aria-hidden className="pointer-events-none absolute right-[-10%] top-[-10%] h-[70vh] w-[70vh] rounded-full blur-[120px]" style={{ background: 'radial-gradient(circle, color-mix(in oklab, var(--color-papaya) 16%, transparent), transparent 70%)' }} />
+      <div aria-hidden className="pointer-events-none absolute right-[-10%] top-[-10%] h-[70vh] w-[70vh] rounded-full blur-[120px]" style={{ background: 'radial-gradient(circle, color-mix(in oklab, var(--color-accent) 16%, transparent), transparent 70%)' }} />
 
       <div className="relative z-[2] mx-auto flex w-full max-w-7xl flex-1 items-center px-6 pt-20 pb-8 sm:px-10 lg:pt-16">
         <div className="w-full max-w-5xl">
@@ -34,7 +34,7 @@ export function RaceHero() {
           <div>
             <div data-reveal className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 font-mono text-[0.7rem] uppercase tracking-[0.22em] text-muted">
               <span className="flex items-center gap-2 text-ink">
-                <span className="anim-pulse inline-block h-2 w-2 rounded-full bg-papaya" />
+                <span className="anim-pulse inline-block h-2 w-2 rounded-full bg-accent" />
                 {driver.status}
               </span>
               <span className="text-line">/</span>
@@ -46,7 +46,7 @@ export function RaceHero() {
                 <span key={line} className="reveal-mask block">
                   <span
                     data-hero-line
-                    className={`reveal-line block text-[clamp(1.8rem,5vw,4rem)] ${line === 'PHONG' ? 'text-papaya' : ''}`}
+                    className={`reveal-line block text-[clamp(1.8rem,5vw,4rem)] ${line === 'PHONG' ? 'text-accent' : ''}`}
                   >
                     {line}
                   </span>
@@ -54,7 +54,7 @@ export function RaceHero() {
               ))}
             </h1>
 
-            <p data-reveal className="mt-5 flex flex-wrap items-center gap-3 font-mono text-sm uppercase tracking-[0.2em] text-papaya">
+            <p data-reveal className="mt-5 flex flex-wrap items-center gap-3 font-mono text-sm uppercase tracking-[0.2em] text-accent">
               {driver.title}
               <span className="hidden text-line sm:inline">//</span>
               <span className="rounded-sm border border-line px-2 py-1 text-[0.7rem] tracking-[0.18em] text-silver">
@@ -70,7 +70,7 @@ export function RaceHero() {
               <Link
                 to="/on-track"
                 data-cursor
-                className="group clip-chamfer btn-hazard inline-flex items-center gap-2 bg-papaya px-6 py-3.5 font-mono text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-ink-pit transition-colors duration-300 hover:bg-papaya-hi"
+                className="group clip-chamfer btn-hazard inline-flex items-center gap-2 bg-accent px-6 py-3.5 font-mono text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-ink-pit transition-colors duration-300 hover:bg-accent-hi"
               >
                 View featured products
                 <span aria-hidden className="transition-transform duration-300 group-hover:translate-x-1">&rarr;</span>

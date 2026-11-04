@@ -7,9 +7,9 @@ export function OnTrackHero() {
       <div
         aria-hidden
         className="pointer-events-none absolute right-0 top-0 h-[50vh] w-[50vh] rounded-full blur-[120px]"
-        style={{ background: 'radial-gradient(circle, color-mix(in oklab, var(--color-papaya) 14%, transparent), transparent 70%)' }}
+        style={{ background: 'radial-gradient(circle, color-mix(in oklab, var(--color-accent) 14%, transparent), transparent 70%)' }}
       />
-      <p data-reveal className="font-mono text-xs uppercase tracking-[0.3em] text-papaya">
+      <p data-reveal className="font-mono text-xs uppercase tracking-[0.3em] text-accent">
         On Track // 2024–26
       </p>
       <h1
