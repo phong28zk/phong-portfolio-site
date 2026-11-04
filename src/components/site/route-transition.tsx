@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { useRouter } from '@tanstack/react-router'
 import { driver } from '../../content/driver'
+import type { CarScene } from './rb22-transition-scene'
 
 // Convex hull of the TNP28 logo alpha, normalised to its 1079×238 box (0..1).
 // A convex polygon is the one shape that, scaled from an interior point, clears
@@ -10,8 +11,11 @@ import { driver } from '../../content/driver'
 // magnify with scale). This hull is the logo's "zone": an angular slanted banner
 // that reads as the brand silhouette and swallows the screen cleanly.
 const LOGO_ASPECT = 238 / 1079
-// LED-grid RB22 baked by scripts/build-dot-matrix.mjs (transparent WebP, 1714x918).
+// The car is the live RB22 (src/components/site/rb22-transition-scene.ts). Until it has
+// loaded, or when WebGL is unavailable, the LED-grid render baked by
+// scripts/build-dot-matrix.mjs (transparent WebP, 1714x918) stands in for it.
 const CAR_SRC = '/media/dot-matrix/rb22-dot-matrix-alpha.webp'
+const CAR_MODEL = '/models/rb22.glb'
 const LOGO_HULL: ReadonlyArray<readonly [number, number]> = [
   [0, 0.2059], [0.0046, 0.1807], [0.0371, 0.0084], [0.0389, 0],
   [0.7071, 0], [0.9805, 0.416], [0.9991, 0.5462], [0.9296, 0.9244],
@@ -44,6 +48,10 @@ export function RouteTransition() {
   const panelRef = useRef<HTMLDivElement>(null)
   const numberRef = useRef<HTMLSpanElement>(null)
   const carRef = useRef<HTMLDivElement>(null)
+  const carCanvasRef = useRef<HTMLCanvasElement>(null)
+  const carImgRef = useRef<HTMLImageElement>(null)
+  // The live 3D car; null until three.js and the model have loaded (idle time).
+  const sceneRef = useRef<CarScene | null>(null)
   // The knockout reveal layer (SVG) sits on its own fixed surface just ABOVE
   // the dark panel (same z, later in DOM). The dark panel shows through the
   // holes for the "solid" beat; once it fades, the new page (lower z, mounted
@@ -75,22 +83,46 @@ export function RouteTransition() {
     return () => window.removeEventListener('resize', update)
   }, [])
 
-  // Fetch and decode the car once the page is idle, so the first navigation
-  // shows it already painted instead of popping in. Skipped under reduced
-  // motion, where the transition never plays.
+  // Once the page is idle, decode the stand-in image and load the live 3D car
+  // (three.js is a separate chunk, fetched only here), so the first navigation
+  // finds both ready instead of popping in. Skipped under reduced motion, where
+  // the transition never plays. If the 3D car fails to load, the image stays.
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let cancelled = false
     const warm = () => {
       const img = new Image()
       img.src = CAR_SRC
       img.decode().catch(() => {})
+      const canvas = carCanvasRef.current
+      if (!canvas) return
+      import('./rb22-transition-scene')
+        .then((m) => m.createCarScene(canvas, CAR_MODEL))
+        .then((scene) => {
+          if (cancelled) return scene.dispose()
+          sceneRef.current = scene
+          if (carImgRef.current) carImgRef.current.style.visibility = 'hidden'
+          canvas.style.visibility = 'visible'
+        })
+        .catch(() => {})
     }
+    const onResize = () => sceneRef.current?.resize()
+    window.addEventListener('resize', onResize)
+    let cancelIdle: () => void
     if ('requestIdleCallback' in window) {
       const id = window.requestIdleCallback(warm, { timeout: 4000 })
-      return () => window.cancelIdleCallback(id)
+      cancelIdle = () => window.cancelIdleCallback(id)
+    } else {
+      const id = globalThis.setTimeout(warm, 1500)
+      cancelIdle = () => globalThis.clearTimeout(id)
     }
-    const id = globalThis.setTimeout(warm, 1500)
-    return () => globalThis.clearTimeout(id)
+    return () => {
+      cancelled = true
+      cancelIdle()
+      window.removeEventListener('resize', onResize)
+      sceneRef.current?.dispose()
+      sceneRef.current = null
+    }
   }, [])
 
   useEffect(() => {
@@ -109,12 +141,19 @@ export function RouteTransition() {
     const header = q('[data-header]')[0]
     const timer = q('[data-timer]')[0]
 
+    // Draws the 3D car every GSAP tick while a transition runs (the context is idle otherwise).
+    const tick = (_time: number, deltaMs: number) => sceneRef.current?.render(Math.min(deltaMs, 50) / 1000)
+    const stopTick = () => gsap.ticker.remove(tick)
+
     const play = () => {
       // Kill any in-flight timeline + tweens, then hard-reset BOTH the panel
       // and the knockout layer to fully hidden BEFORE building the new run. A
       // rapid re-navigation can interrupt mid-flight, so this is the invariant
       // that prevents either surface from being left stuck over the page.
       tlRef.current?.kill()
+      stopTick()
+      const scene = sceneRef.current
+      if (scene) gsap.killTweensOf(scene.drive)
       gsap.killTweensOf([panel, number, car, header, knockout, koGroup, solidLogo, ...smoke, ...smokeExit])
       // Banner geometry from real px: a hull box this wide, centred, plus the
       // scale that grows it past the screen corners (+margin) for a 100% clear.
@@ -136,11 +175,23 @@ export function RouteTransition() {
 
       tlRef.current = gsap
         // If interrupted, force EVERY full-screen layer hidden so none linger.
-        .timeline({ onInterrupt: () => gsap.set([panel, knockout, solidLogo], { autoAlpha: 0 }) })
+        .timeline({
+          onInterrupt: () => {
+            gsap.set([panel, knockout, solidLogo], { autoAlpha: 0 })
+            stopTick()
+          },
+        })
+        .add(() => {
+          if (scene) gsap.ticker.add(tick)
+        })
         .set(panel, { autoAlpha: 1, yPercent: 100 })
         .set(header, { autoAlpha: 0, y: -16 })
         .set(number, { autoAlpha: 0, yPercent: 90, scale: 0.92 })
         .set(car, { autoAlpha: 0, x: '58vw', y: '-50vh', scale: 1.06, rotation: 0 })
+        // the car arrives rolling, yawed toward the box
+        .add(() => {
+          if (scene) Object.assign(scene.drive, { spin: 26, yaw: 0.5 })
+        })
         .set([...smoke, ...smokeExit], { autoAlpha: 0, scale: 0.4 })
         .to(panel, { yPercent: 0, duration: 0.4, ease: 'expo.out' })
         // pit-stop header + stopwatch begins
@@ -150,6 +201,8 @@ export function RouteTransition() {
         .to(number, { autoAlpha: 1, yPercent: 0, scale: 1, duration: 0.5, ease: 'power3.out' }, 0.16)
         // car dives into the box (top-right -> centre, pushed a little low)
         .to(car, { autoAlpha: 1, x: '0vw', y: '8vh', scale: 1, duration: 0.46, ease: 'power3.out' }, 0.2)
+        // wheels slow to a stop as the car settles into the box, the body swings square
+        .to(scene?.drive ?? {}, { spin: 0, yaw: 0, duration: 0.46, ease: 'power3.out' }, 0.2)
         // idle exhaust drifts off the rear while parked
         .to(smoke, { autoAlpha: 0.4, scale: 1, duration: 0.5, ease: 'power2.out', stagger: 0.06 }, 0.5)
         // the stop — a small jack settle while the clock runs
@@ -160,6 +213,8 @@ export function RouteTransition() {
         // rotation adds kinetic energy. No blur filter: the dot grid is the look,
         // and a filter would re-rasterise 1700px of dots every frame.
         .to(car, { x: '-82vw', y: '72vh', scale: 0.95, rotation: -4, autoAlpha: 0, duration: 0.36, ease: 'expo.in' }, 1.25)
+        // wheels spin up and the body slews as it launches
+        .to(scene?.drive ?? {}, { spin: 70, yaw: -0.3, duration: 0.36, ease: 'expo.in' }, 1.25)
         .to(number, { autoAlpha: 0, yPercent: -30, duration: 0.4, ease: 'power2.in' }, 1.32)
         .to(smoke, { autoAlpha: 0.55, scale: 1.7, duration: 0.5, ease: 'power1.out' }, 1.25)
         .to(smokeExit, { autoAlpha: 0.75, scale: 1.3, duration: 0.5, ease: 'power2.out', stagger: 0.08 }, 1.3)
@@ -200,9 +255,14 @@ export function RouteTransition() {
         .set([panel, knockout, solidLogo], { autoAlpha: 0 })
         .set(knockout, { scale: 1 })
         .set(koGroup, { scale: 0 })
+        .add(stopTick)
     }
 
-    return router.subscribe('onBeforeNavigate', play)
+    const unsubscribe = router.subscribe('onBeforeNavigate', play)
+    return () => {
+      unsubscribe()
+      stopTick()
+    }
   }, [router])
 
   return (
@@ -279,6 +339,7 @@ export function RouteTransition() {
             className="absolute inset-x-[12%] bottom-[2%] h-[16%] rounded-full bg-black/55 blur-[28px]"
           />
           <img
+            ref={carImgRef}
             src={CAR_SRC}
             width={1714}
             height={918}
@@ -286,6 +347,13 @@ export function RouteTransition() {
             decoding="async"
             className="relative block h-auto w-full select-none"
             draggable={false}
+          />
+          {/* live 3D car; hidden until the scene is ready, then it replaces the image above */}
+          <canvas
+            ref={carCanvasRef}
+            aria-hidden
+            className="absolute inset-0 h-full w-full"
+            style={{ visibility: 'hidden' }}
           />
         </div>
       </div>
