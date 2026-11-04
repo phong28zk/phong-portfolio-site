@@ -1,5 +1,5 @@
 import {
-  ACESFilmicToneMapping,
+  NeutralToneMapping,
   BackSide,
   Box3,
   BoxGeometry,
@@ -18,7 +18,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three'
-import type { Material, Object3D } from 'three'
+import type { Material, MeshStandardMaterial, Object3D } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 
@@ -31,6 +31,8 @@ const VIEW_DIRECTION = new Vector3(0.58, 0.62, 0.54).normalize()
 const FIT_MARGIN = 0.78
 /** The canvas never renders wider than this many device pixels. */
 const MAX_RENDER_WIDTH = 2400
+/** Multiplier on the carbon-fibre albedo (floor, wings, bargeboards). */
+const CARBON_LIFT = 2.4
 
 /** Handle returned by `createCarScene`; the transition drives `drive` and calls `render` each tick. */
 export interface CarScene {
@@ -100,7 +102,7 @@ function fitCamera(camera: PerspectiveCamera, points: number[]) {
  */
 function createStudio(): Scene {
   const studio = new Scene()
-  studio.add(new Mesh(new BoxGeometry(40, 16, 40), new MeshBasicMaterial({ color: 0x161c2b, side: BackSide })))
+  studio.add(new Mesh(new BoxGeometry(40, 16, 40), new MeshBasicMaterial({ color: 0x262d42, side: BackSide })))
   const softbox = (width: number, height: number, power: number, tint: number, at: [number, number, number]) => {
     const color = new Color(tint).multiplyScalar(power)
     const lamp = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ color }))
@@ -108,7 +110,7 @@ function createStudio(): Scene {
     lamp.lookAt(0, 0, 0)
     studio.add(lamp)
   }
-  softbox(16, 7, 6, 0xffffff, [0, 7.6, 0]) // overhead
+  softbox(22, 10, 8, 0xffffff, [0, 7.6, 0]) // overhead
   softbox(3, 12, 16, 0xfff1dc, [-12, 3, 2]) // long warm strip, left
   softbox(3, 12, 12, 0xdce8ff, [12, 3, -2]) // long cool strip, right
   softbox(18, 3, 12, 0xffffff, [0, 2.5, -14]) // behind, outlines the silhouette
@@ -137,8 +139,8 @@ function sharpenTextures(root: Object3D, anisotropy: number) {
 export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string): Promise<CarScene> {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true })
   renderer.setClearColor(0x000000, 0)
-  renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.1
+  renderer.toneMapping = NeutralToneMapping
+  renderer.toneMappingExposure = 1.0
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = PCFSoftShadowMap
 
@@ -147,7 +149,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
   const studio = createStudio()
   const environment = pmrem.fromScene(studio, 0.03).texture
   scene.environment = environment
-  scene.environmentIntensity = 1.3
+  scene.environmentIntensity = 1.15
 
   const loader = new GLTFLoader()
   loader.setMeshoptDecoder(MeshoptDecoder)
@@ -165,6 +167,17 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
     if (mesh.isMesh) mesh.castShadow = true
   })
   sharpenTextures(model, renderer.capabilities.getMaxAnisotropy())
+  // The carbon albedo is nearly black, so the floor, wing and bargeboards drop out as flat dark shapes under a
+  // dark studio; lifting it shows the weave and the floor's form the way a lit showroom render does.
+  model.traverse((o) => {
+    const mesh = o as Mesh
+    if (!mesh.isMesh) return
+    const materials: Material[] = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+    for (const material of materials) {
+      const lit = material as MeshStandardMaterial
+      if (lit.name.startsWith('redbull_carbon')) lit.color.setScalar(CARBON_LIFT)
+    }
+  })
   const points = samplePoints(model)
   let sx = 0, sz = 0
   for (let i = 0; i < points.length; i += 3) { sx += points[i]; sz += points[i + 2] }
@@ -180,7 +193,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
   ground.receiveShadow = true
   scene.add(ground)
 
-  const key = new DirectionalLight(0xffffff, 2.4)
+  const key = new DirectionalLight(0xffffff, 1.4)
   key.position.set(-reach * 0.8, reach * 1.4, reach * 0.7)
   key.castShadow = true
   key.shadow.mapSize.set(2048, 2048)
@@ -190,7 +203,10 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
   Object.assign(key.shadow.camera, { left: -cover, right: cover, top: cover, bottom: -cover, near: 0.1, far: reach * 6 })
   const rim = new DirectionalLight(0x8fb4ff, 2.4)
   rim.position.set(-reach, reach * 0.5, -reach * 1.1)
-  scene.add(key, rim)
+  // A low light from the front-left skims across the floor and the wing surfaces, bringing out the carbon weave.
+  const kicker = new DirectionalLight(0xe4ecff, 1.6)
+  kicker.position.set(-reach * 1.2, reach * 0.22, reach)
+  scene.add(key, rim, kicker)
 
   const camera = new PerspectiveCamera(32, 1, 0.1, 100)
   const fitted = samplePoints(model)

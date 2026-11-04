@@ -214,7 +214,7 @@ export function RouteTransition() {
         // near-1 scale (a launching car doesn't shrink — shrink kills launch read);
         // rotation adds kinetic energy. No blur filter: the dot grid is the look,
         // and a filter would re-rasterise 1700px of dots every frame.
-        .to(car, { x: '-82vw', y: '72vh', scale: 0.95, rotation: -4, autoAlpha: 0, duration: 0.36, ease: 'expo.in' }, 1.25)
+        .to(car, { x: '-96vw', y: '78vh', scale: 0.95, rotation: -4, autoAlpha: 0, duration: 0.36, ease: 'expo.in' }, 1.25)
         // wheels spin up and the body slews as it launches
         .to(scene?.drive ?? {}, { spin: 90, yaw: -0.3, duration: 0.36, ease: 'expo.in' }, 1.25)
         .to(number, { autoAlpha: 0, yPercent: -30, duration: 0.4, ease: 'power2.in' }, 1.32)
