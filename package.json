@@ -7,7 +7,8 @@
     "build": "vite build",
     "start": "node .output/server/index.mjs",
     "typecheck": "tsc --noEmit",
-    "snapshot:activity": "node scripts/snapshot-github-activity.mjs"
+    "snapshot:activity": "node scripts/snapshot-github-activity.mjs",
+    "render:pitstop": "node scripts/pitstop/render-pitstop.mjs && node scripts/pitstop/render-pitstop.mjs --portrait"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5.2.8",
@@ -30,6 +31,7 @@
     "@types/react-dom": "^19.2.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.0.2",
+    "ffmpeg-static": "^5.3.0",
     "meshoptimizer": "^1.3.0",
     "playwright": "^1.64.1",
     "sharp": "^0.35.5",

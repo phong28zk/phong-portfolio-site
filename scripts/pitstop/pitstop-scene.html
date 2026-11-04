@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>pit-stop scene</title>
+<style>
+  @font-face { font-family: 'Mono'; src: url('/font/geist-mono-600.woff2') format('woff2'); font-weight: 600; }
+  html, body { margin: 0; background: #070c1c; overflow: hidden; }
+  #stage { position: relative; width: var(--w); height: var(--h); overflow: hidden; --u: calc(min(var(--w), var(--h)) / 1080); }
+  canvas { display: block; }
+  .layer { position: absolute; inset: 0; pointer-events: none; }
+  #vignette { background: radial-gradient(ellipse at 50% 50%, transparent 55%, rgba(4, 8, 20, 0.62) 100%); }
+  #flash { background: #fff; opacity: 0; }
+  #hud { font-family: 'Mono', monospace; color: #f4f1ea; }
+  #hud .head { position: absolute; top: calc(var(--u) * 64); left: 0; right: 0; text-align: center; }
+  #hud .tag { font-size: calc(var(--u) * 22); letter-spacing: 0.55em; text-transform: uppercase; color: #eeb300; padding-left: 0.55em; }
+  #hud .time { margin-top: calc(var(--u) * 10); font-size: calc(var(--u) * 104); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 0 calc(var(--u) * 30) rgba(4, 8, 20, 0.8); }
+  #hud .time.locked { color: #eeb300; }
+  #hud .corner { position: absolute; width: calc(var(--u) * 64); height: calc(var(--u) * 64); border: 0 solid rgba(238, 179, 0, 0.75); }
+  #hud .tl { left: calc(var(--u) * 44); top: calc(var(--u) * 44); border-left-width: 2px; border-top-width: 2px; }
+  #hud .br { right: calc(var(--u) * 44); bottom: calc(var(--u) * 44); border-right-width: 2px; border-bottom-width: 2px; }
+  #hud .replay { position: absolute; left: calc(var(--u) * 72); bottom: calc(var(--u) * 84); display: flex; gap: calc(var(--u) * 18); align-items: center; opacity: 0; }
+  #hud .replay b { background: #eeb300; color: #070c1c; font-size: calc(var(--u) * 26); letter-spacing: 0.3em; padding: calc(var(--u) * 8) calc(var(--u) * 16) calc(var(--u) * 8) calc(var(--u) * 24); clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 100%, 0 100%); }
+  #hud .replay span { font-size: calc(var(--u) * 22); letter-spacing: 0.4em; color: #c0c6d0; }
+  #swoosh { background: linear-gradient(100deg, transparent 0 38%, rgba(238, 179, 0, 0.0) 38%, #eeb300 44%, #fff2c2 50%, #eeb300 56%, rgba(238, 179, 0, 0.0) 62%, transparent 62%); transform: translateX(-120%); }
+</style>
+<div id="stage">
+  <div id="vignette" class="layer" style="z-index: 1"></div>
+  <div id="swoosh" class="layer" style="z-index: 3"></div>
+  <div id="flash" class="layer" style="z-index: 4"></div>
+  <div id="hud" class="layer" style="z-index: 2">
+    <div class="corner tl"></div><div class="corner br"></div>
+    <div class="head"><div class="tag">Pit Stop</div><div class="time" id="time">0.00s</div></div>
+    <div class="replay" id="replay"><b>REPLAY</b><span>RB22 · No. 28</span></div>
+  </div>
+</div>
+<script type="importmap">{"imports":{"three":"/mod/three/build/three.module.js","three/addons/":"/mod/three/examples/jsm/"}}</script>
+<script type="module" src="/scene.mjs"></script>
