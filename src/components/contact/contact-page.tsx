@@ -8,7 +8,7 @@ export function ContactPage() {
   useScrollReveal(scope)
 
   return (
-    <main ref={scope} className="flex min-h-screen flex-col bg-bg pt-28">
+    <main ref={scope} className="flex min-h-screen flex-col pt-28">
       <div className="flex-1">
         <ContactHero />
       </div>

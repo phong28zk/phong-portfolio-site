@@ -4,14 +4,19 @@ import { useScrollReveal } from '../../lib/use-scroll-reveal'
 import { kit } from '../../content/kit'
 import { GarageHero } from './garage-hero'
 import { KitGroup } from './kit-group'
+import { MarqueeBand } from '../site/marquee-band'
 
 export function GaragePage() {
   const scope = useRef<HTMLElement>(null)
   useScrollReveal(scope)
 
   return (
-    <main ref={scope} className="bg-bg pt-28">
+    <main ref={scope} className="pt-28">
       <GarageHero />
+
+      <div className="pb-8">
+        <MarqueeBand variant="outline" />
+      </div>
 
       <section className="mx-auto max-w-7xl px-6 pb-8 sm:px-10">
         {kit.map((g) => (

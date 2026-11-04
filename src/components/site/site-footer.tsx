@@ -7,7 +7,7 @@ const linkClass =
 /** Reusable site footer: sign-off, page + social links, copyright. */
 export function SiteFooter() {
   return (
-    <footer className="border-t border-line/70 bg-bg">
+    <footer className="border-t border-line/70">
       {/* Bottom room keeps the fixed model credit clear of the last line on small screens. */}
       <div className="mx-auto max-w-7xl px-6 pb-24 pt-16 sm:px-10 sm:pb-16">
         <div className="flex flex-col gap-12 md:flex-row md:items-end md:justify-between">

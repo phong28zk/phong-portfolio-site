@@ -11,6 +11,7 @@ import { SiteNav } from '../components/site/site-nav'
 import { RouteTransition } from '../components/site/route-transition'
 import { RaceStartIntro } from '../components/site/race-start-intro'
 import { GutterRails } from '../components/site/gutter-rails'
+import { ContourField } from '../components/site/contour-field'
 import { ModelCredit } from '../components/site/model-credit'
 
 const siteUrl = 'https://phong28os.pages.dev'
@@ -55,6 +56,7 @@ export const Route = createRootRoute({
 function RootComponent() {
   return (
     <RootDocument>
+      <ContourField />
       <GutterRails />
       <RaceStartIntro />
       <MagneticCursor />

@@ -22,11 +22,10 @@ export function RaceHero() {
   return (
     <section
       ref={root}
-      className="relative flex min-h-screen flex-col overflow-hidden bg-bg"
+      className="relative flex min-h-screen flex-col overflow-hidden"
     >
-      {/* atmosphere */}
+      {/* atmosphere: the page-wide contour field shows through; this grid just anchors the top right */}
       <div aria-hidden className="bg-telemetry-grid pointer-events-none absolute inset-0 opacity-[0.5] [mask-image:radial-gradient(ellipse_at_60%_30%,#000,transparent_75%)]" />
-      <div aria-hidden className="pointer-events-none absolute right-[-10%] top-[-10%] h-[70vh] w-[70vh] rounded-full blur-[120px]" style={{ background: 'radial-gradient(circle, color-mix(in oklab, var(--color-accent) 16%, transparent), transparent 70%)' }} />
 
       <div className="relative z-[2] mx-auto flex w-full max-w-7xl flex-1 items-center px-6 pt-20 pb-8 sm:px-10 lg:pt-16">
         <div className="w-full max-w-5xl">

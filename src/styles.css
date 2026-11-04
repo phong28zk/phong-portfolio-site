@@ -181,6 +181,15 @@
   animation: status-pulse 1.8s var(--ease-out-quart) infinite;
 }
 
+/* Contour field fallback (no WebGL2): the baked loops drift slowly back and forth. */
+@keyframes contour-drift {
+  from { transform: translate3d(-1.5%, -1%, 0) scale(1.04); }
+  to { transform: translate3d(1.5%, 1%, 0) scale(1.04); }
+}
+.contour-fallback-drift {
+  animation: contour-drift 40s ease-in-out infinite alternate;
+}
+
 /* Barber-pole drift for the hazard underline. One full 17px tile per loop so
    the diagonal stripes glide continuously without any visible seam. */
 @keyframes hazard-march {

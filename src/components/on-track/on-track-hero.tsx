@@ -4,11 +4,6 @@ import { TelemetryBar } from '../hero/telemetry-bar'
 export function OnTrackHero() {
   return (
     <header className="relative mx-auto max-w-7xl px-6 pt-10 pb-4 sm:px-10">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute right-0 top-0 h-[50vh] w-[50vh] rounded-full blur-[120px]"
-        style={{ background: 'radial-gradient(circle, color-mix(in oklab, var(--color-accent) 14%, transparent), transparent 70%)' }}
-      />
       <p data-reveal className="font-mono text-xs uppercase tracking-[0.3em] text-accent">
         On Track // 2024–26
       </p>
