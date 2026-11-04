@@ -1,22 +1,36 @@
 import {
   ACESFilmicToneMapping,
+  BackSide,
+  Box3,
+  BoxGeometry,
+  Color,
   DirectionalLight,
   Group,
+  Mesh,
+  MeshBasicMaterial,
+  PCFSoftShadowMap,
   PerspectiveCamera,
+  PlaneGeometry,
   PMREMGenerator,
   Scene,
+  ShadowMaterial,
+  Texture,
   Vector3,
   WebGLRenderer,
 } from 'three'
-import type { Mesh, Object3D } from 'three'
+import type { Material, Object3D } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 
-/** Front-right view, nose to the lower-left (the heading the transition's dive and launch were choreographed for); lower and more side-on than a showroom three-quarter so the nose reads further left. */
-const VIEW_DIRECTION = new Vector3(1, 0.26, 0.34).normalize()
+/**
+ * Raised front-right three-quarter, nose to the lower-left: the showroom angle of
+ * the reference render (about 47 degrees round from the nose, 38 degrees above the track).
+ */
+const VIEW_DIRECTION = new Vector3(0.58, 0.62, 0.54).normalize()
 /** Share of the half-frame the car may fill; the rest leaves room for the yaw swing and the wheels. */
-const FIT_MARGIN = 0.74
+const FIT_MARGIN = 0.78
+/** The canvas never renders wider than this many device pixels. */
+const MAX_RENDER_WIDTH = 2400
 
 /** Handle returned by `createCarScene`; the transition drives `drive` and calls `render` each tick. */
 export interface CarScene {
@@ -79,27 +93,61 @@ function fitCamera(camera: PerspectiveCamera, points: number[]) {
 }
 
 /**
- * Builds the live RB22 for the route transition: transparent canvas, image-based
- * lighting from a procedural room (no HDR download), a key light and a cool rim
- * light so the dark car separates from the navy panel. Nothing is drawn until
- * `render` is called, so the context costs no GPU time while idle.
+ * A dark photo studio used only as a reflection source: an unlit black room with
+ * a few very bright softboxes. Glossy paint then mirrors long, clean highlights
+ * (what makes bodywork read as lacquer instead of plastic), while the unlit parts
+ * of the room keep the contrast deep.
+ */
+function createStudio(): Scene {
+  const studio = new Scene()
+  studio.add(new Mesh(new BoxGeometry(40, 16, 40), new MeshBasicMaterial({ color: 0x161c2b, side: BackSide })))
+  const softbox = (width: number, height: number, power: number, tint: number, at: [number, number, number]) => {
+    const color = new Color(tint).multiplyScalar(power)
+    const lamp = new Mesh(new PlaneGeometry(width, height), new MeshBasicMaterial({ color }))
+    lamp.position.set(...at)
+    lamp.lookAt(0, 0, 0)
+    studio.add(lamp)
+  }
+  softbox(16, 7, 6, 0xffffff, [0, 7.6, 0]) // overhead
+  softbox(3, 12, 16, 0xfff1dc, [-12, 3, 2]) // long warm strip, left
+  softbox(3, 12, 12, 0xdce8ff, [12, 3, -2]) // long cool strip, right
+  softbox(18, 3, 12, 0xffffff, [0, 2.5, -14]) // behind, outlines the silhouette
+  softbox(8, 4, 3, 0xffffff, [4, 2, 14]) // soft front fill
+  return studio
+}
+
+/** Anisotropic filtering keeps small decals and tyre lettering sharp at the raised angle. */
+function sharpenTextures(root: Object3D, anisotropy: number) {
+  root.traverse((o) => {
+    const mesh = o as Mesh
+    if (!mesh.isMesh) return
+    const materials: Material[] = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+    for (const material of materials)
+      for (const value of Object.values(material)) if (value instanceof Texture) value.anisotropy = anisotropy
+  })
+}
+
+/**
+ * Builds the live RB22 for the route transition: transparent canvas, a dark
+ * softbox studio for reflections (no HDR download), a shadow-casting key light, a
+ * cool rim light and a shadow catcher under the car, drawn at up to 2x for smooth
+ * edges. Nothing is drawn until `render` is called, so the context costs no GPU
+ * time while idle.
  */
 export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string): Promise<CarScene> {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true })
   renderer.setClearColor(0x000000, 0)
   renderer.toneMapping = ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.5
+  renderer.toneMappingExposure = 1.1
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = PCFSoftShadowMap
 
   const scene = new Scene()
   const pmrem = new PMREMGenerator(renderer)
-  const environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+  const studio = createStudio()
+  const environment = pmrem.fromScene(studio, 0.03).texture
   scene.environment = environment
-
-  const key = new DirectionalLight(0xffffff, 2.2)
-  key.position.set(-6, 10, 9)
-  const rim = new DirectionalLight(0x8fb4ff, 3)
-  rim.position.set(-9, 5, -10)
-  scene.add(key, rim)
+  scene.environmentIntensity = 1.3
 
   const loader = new GLTFLoader()
   loader.setMeshoptDecoder(MeshoptDecoder)
@@ -113,11 +161,36 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
   const wheels: Object3D[] = []
   model.traverse((o) => {
     if (o.name.startsWith('wheel-')) wheels.push(o)
+    const mesh = o as Mesh
+    if (mesh.isMesh) mesh.castShadow = true
   })
+  sharpenTextures(model, renderer.capabilities.getMaxAnisotropy())
   const points = samplePoints(model)
   let sx = 0, sz = 0
   for (let i = 0; i < points.length; i += 3) { sx += points[i]; sz += points[i + 2] }
   model.position.set(-sx / (points.length / 3), 0, -sz / (points.length / 3))
+
+  // Shadow catcher on the car's ground plane, plus the lights that cast onto it.
+  const box = new Box3().setFromObject(model)
+  const size = box.getSize(new Vector3())
+  const reach = Math.max(size.x, size.z)
+  const ground = new Mesh(new PlaneGeometry(reach * 3, reach * 3), new ShadowMaterial({ opacity: 0.55 }))
+  ground.rotation.x = -Math.PI / 2
+  ground.position.y = box.min.y
+  ground.receiveShadow = true
+  scene.add(ground)
+
+  const key = new DirectionalLight(0xffffff, 2.4)
+  key.position.set(-reach * 0.8, reach * 1.4, reach * 0.7)
+  key.castShadow = true
+  key.shadow.mapSize.set(2048, 2048)
+  key.shadow.radius = 5
+  key.shadow.bias = -0.0004
+  const cover = reach * 0.75
+  Object.assign(key.shadow.camera, { left: -cover, right: cover, top: cover, bottom: -cover, near: 0.1, far: reach * 6 })
+  const rim = new DirectionalLight(0x8fb4ff, 2.4)
+  rim.position.set(-reach, reach * 0.5, -reach * 1.1)
+  scene.add(key, rim)
 
   const camera = new PerspectiveCamera(32, 1, 0.1, 100)
   const fitted = samplePoints(model)
@@ -129,7 +202,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
     const width = canvas.clientWidth
     const height = canvas.clientHeight
     if (!width || !height) return
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    // Render at up to 2x and let the browser downscale: smoother edges and crisper decals than 1x MSAA.
+    renderer.setPixelRatio(Math.max(1, Math.min(2, MAX_RENDER_WIDTH / width)))
     renderer.setSize(width, height, false)
     if (Math.abs(camera.aspect - width / height) > 0.001) {
       camera.aspect = width / height
@@ -161,6 +235,13 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
           material.dispose()
         }
       })
+      studio.traverse((o) => {
+        const mesh = o as Mesh
+        if (!mesh.isMesh) return
+        mesh.geometry.dispose()
+        ;(mesh.material as Material).dispose()
+      })
+      key.shadow.map?.dispose()
       environment.dispose()
       pmrem.dispose()
       renderer.dispose()

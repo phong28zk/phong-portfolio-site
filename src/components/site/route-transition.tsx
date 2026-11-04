@@ -335,12 +335,8 @@ export function RouteTransition() {
         className="absolute inset-0 flex items-center justify-center will-change-transform"
         style={{ zIndex: 3 }}
       >
-        <div className="relative aspect-[1714/918] w-[clamp(360px,94vw,1400px)]">
-          <span
-            aria-hidden
-            className="absolute inset-x-[18%] bottom-[16%] h-[10%] rounded-full bg-black/55 blur-[28px]"
-          />
-          {/* stand-in: same footprint as the 3D car (it fills FIT_MARGIN of the frame width) */}
+        <div className="relative aspect-[3/2] w-[min(98vw,150vh,1500px)] min-w-[360px]">
+          {/* stand-in: roughly the footprint of the 3D car, which has its own ground shadow */}
           <img
             ref={carImgRef}
             src={CAR_SRC}
@@ -348,7 +344,7 @@ export function RouteTransition() {
             height={918}
             alt=""
             decoding="async"
-            className="absolute left-[13%] top-1/2 block h-auto w-[74%] -translate-y-1/2 select-none"
+            className="absolute left-[17%] top-1/2 block h-auto w-[66%] -translate-y-1/2 select-none"
             draggable={false}
           />
           {/* live 3D car; hidden until the scene is ready, then it replaces the image above */}

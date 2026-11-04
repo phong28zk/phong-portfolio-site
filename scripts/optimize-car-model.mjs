@@ -31,7 +31,7 @@ const WHEEL_MATERIALS = new Set(['redbull_wheel_hub.007', 'sidewall.007', 'discs
 const INTERIOR_MATERIALS = new Set(['redbull_steeringwheel.004', 'sw_decals.004', 'gp21_LCD.003'])
 const SIMPLIFY_MIN_TRIANGLES = 1500
 // Main livery atlases keep more resolution; everything else is capped lower.
-const ATLAS_TEXTURES = /redbull_paint_d|redbull_decal_da|generic_main2_d|redbull_details_d|redbull_wheel_d/
+const ATLAS_TEXTURES = /redbull_paint_d|redbull_decal_da|generic_main2_d|redbull_details_d|redbull_wheel_d|^Normal|^S\./
 const ATLAS_SIZE = 2048
 const OTHER_SIZE = 1024
 // A wheel part further than this (in the wheel plane) from its axle is a red flag.
@@ -197,6 +197,9 @@ console.log(`simplified ${large.length} of ${allPrimitives.length} primitives at
 await doc.transform(prune())
 
 await dropUnusedAlpha(doc)
+// Embedded images have no URI, and textureCompress matches `pattern` against the URI, so without
+// this every texture fell into the "other" bucket and was shrunk to OTHER_SIZE (paint and normal map included).
+for (const texture of doc.getRoot().listTextures()) if (!texture.getURI()) texture.setURI(texture.getName() || 'texture')
 await doc.transform(
   textureCompress({
     encoder: sharp,
@@ -205,7 +208,7 @@ await doc.transform(
     pattern: new RegExp(`^(?!.*(${ATLAS_TEXTURES.source})).*$`),
     quality: 82,
   }),
-  textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [ATLAS_SIZE, ATLAS_SIZE], pattern: ATLAS_TEXTURES, quality: 82 }),
+  textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [ATLAS_SIZE, ATLAS_SIZE], pattern: ATLAS_TEXTURES, quality: 88 }),
 )
 await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'medium' }))
 await io.write(WEB_OUT, doc)
