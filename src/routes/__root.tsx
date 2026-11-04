@@ -11,6 +11,7 @@ import { SiteNav } from '../components/site/site-nav'
 import { RouteTransition } from '../components/site/route-transition'
 import { RaceStartIntro } from '../components/site/race-start-intro'
 import { GutterRails } from '../components/site/gutter-rails'
+import { ModelCredit } from '../components/site/model-credit'
 
 const siteUrl = 'https://phong28os.pages.dev'
 const siteTitle = 'Tran Nam Phong — Frontend Developer · Forward Deployed AI Engineer'
@@ -59,6 +60,7 @@ function RootComponent() {
       <MagneticCursor />
       <RouteTransition />
       <SiteNav />
+      <ModelCredit />
       <SmoothScroll>
         <Outlet />
       </SmoothScroll>

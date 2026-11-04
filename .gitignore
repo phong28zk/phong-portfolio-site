@@ -110,3 +110,6 @@ src/routeTree.gen.ts
 # agent tooling + generated manifests — not part of the portfolio app
 .opencode/
 release-manifest.json
+
+# large source assets kept local (see scripts/optimize-car-model.mjs)
+/assets-src/
