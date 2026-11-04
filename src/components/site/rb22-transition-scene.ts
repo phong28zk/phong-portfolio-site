@@ -13,10 +13,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 
-/** Front-right view, nose to the lower-left (the heading the transition's dive and launch were choreographed for). */
-const VIEW_DIRECTION = new Vector3(1, 0.36, 0.52).normalize()
+/** Front-right view, nose to the lower-left (the heading the transition's dive and launch were choreographed for); lower and more side-on than a showroom three-quarter so the nose reads further left. */
+const VIEW_DIRECTION = new Vector3(1, 0.26, 0.34).normalize()
 /** Share of the half-frame the car may fill; the rest leaves room for the yaw swing and the wheels. */
-const FIT_MARGIN = 0.82
+const FIT_MARGIN = 0.74
 
 /** Handle returned by `createCarScene`; the transition drives `drive` and calls `render` each tick. */
 export interface CarScene {
