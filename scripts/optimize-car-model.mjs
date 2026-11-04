@@ -23,7 +23,7 @@ const arg = (name, fallback) => (args.includes(`--${name}`) ? args[args.indexOf(
 const SOURCE = arg('source', 'assets-src/rb22/rb22-original.glb')
 const FULL_OUT = 'assets-src/rb22/rb22-wheels-split-full.glb'
 const WEB_OUT = 'public/models/rb22.glb'
-const TRIANGLE_BUDGET = Number(arg('tris', 120000))
+const TRIANGLE_BUDGET = Number(arg('tris', 145000))
 
 // Materials whose geometry is entirely wheel (hub, tyre, brake disc).
 const WHEEL_MATERIALS = new Set(['redbull_wheel_hub.007', 'sidewall.007', 'discs.007'])
@@ -187,7 +187,8 @@ await doc.transform(dedup(), weld())
 // mesh is simplified, so only large primitives are reduced and they absorb the budget.
 const primitiveTriangles = (p) => (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3
 const allPrimitives = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives())
-const large = allPrimitives.filter((p) => primitiveTriangles(p) > SIMPLIFY_MIN_TRIANGLES)
+// The wheels are never simplified: they sit in the foreground of the transition, and a reduced hub or tyre reads as a different wheel.
+const large = allPrimitives.filter((p) => primitiveTriangles(p) > SIMPLIFY_MIN_TRIANGLES && !WHEEL_MATERIALS.has(p.getMaterial()?.getName()))
 const keptTriangles = allPrimitives.reduce((s, p) => s + primitiveTriangles(p), 0) - large.reduce((s, p) => s + primitiveTriangles(p), 0)
 const largeTriangles = large.reduce((s, p) => s + primitiveTriangles(p), 0)
 const ratio = Math.min(1, Math.max(0.05, (TRIANGLE_BUDGET - keptTriangles) / largeTriangles))

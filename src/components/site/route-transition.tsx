@@ -190,7 +190,7 @@ export function RouteTransition() {
         .set(car, { autoAlpha: 0, x: '58vw', y: '-50vh', scale: 1.06, rotation: 0 })
         // the car arrives rolling, yawed toward the box
         .add(() => {
-          if (scene) Object.assign(scene.drive, { spin: 26, yaw: 0.5 })
+          if (scene) Object.assign(scene.drive, { spin: 44, yaw: 0.5 })
         })
         .set([...smoke, ...smokeExit], { autoAlpha: 0, scale: 0.4 })
         .to(panel, { yPercent: 0, duration: 0.4, ease: 'expo.out' })
@@ -202,7 +202,9 @@ export function RouteTransition() {
         // car dives into the box (top-right -> centre, pushed a little low)
         .to(car, { autoAlpha: 1, x: '0vw', y: '8vh', scale: 1, duration: 0.46, ease: 'power3.out' }, 0.2)
         // wheels slow to a stop as the car settles into the box, the body swings square
-        .to(scene?.drive ?? {}, { spin: 0, yaw: 0, duration: 0.46, ease: 'power3.out' }, 0.2)
+        .to(scene?.drive ?? {}, { yaw: 0, duration: 0.46, ease: 'power3.out' }, 0.2)
+        // the wheels keep turning fast through the dive and only wind down as the car settles
+        .to(scene?.drive ?? {}, { spin: 0, duration: 0.95, ease: 'power2.out' }, 0.2)
         // idle exhaust drifts off the rear while parked
         .to(smoke, { autoAlpha: 0.4, scale: 1, duration: 0.5, ease: 'power2.out', stagger: 0.06 }, 0.5)
         // the stop — a small jack settle while the clock runs
@@ -214,7 +216,7 @@ export function RouteTransition() {
         // and a filter would re-rasterise 1700px of dots every frame.
         .to(car, { x: '-82vw', y: '72vh', scale: 0.95, rotation: -4, autoAlpha: 0, duration: 0.36, ease: 'expo.in' }, 1.25)
         // wheels spin up and the body slews as it launches
-        .to(scene?.drive ?? {}, { spin: 70, yaw: -0.3, duration: 0.36, ease: 'expo.in' }, 1.25)
+        .to(scene?.drive ?? {}, { spin: 90, yaw: -0.3, duration: 0.36, ease: 'expo.in' }, 1.25)
         .to(number, { autoAlpha: 0, yPercent: -30, duration: 0.4, ease: 'power2.in' }, 1.32)
         .to(smoke, { autoAlpha: 0.55, scale: 1.7, duration: 0.5, ease: 'power1.out' }, 1.25)
         .to(smokeExit, { autoAlpha: 0.75, scale: 1.3, duration: 0.5, ease: 'power2.out', stagger: 0.08 }, 1.3)
