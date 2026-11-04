@@ -98,7 +98,7 @@ High energy, engineering discipline. Library stack: **Lenis** (smooth scroll) + 
 ## Imagery & Iconography
 
 - **No. 28 livery mark** and **TNP monogram** — the logo system and primary visual.
-- **Transition car** (`/media/mclaren-car.webp`, cut-out PNG with transparent background, ~230KB). The file is still the earlier McLaren photo and is being replaced by an RB22 asset; until then it is the one element that does not match the Red Bull identity.
+- **Transition car** (`/media/dot-matrix/rb22-dot-matrix-alpha.webp`, ~85 KB, 1714×918 transparent WebP). The RB22 as an LED grid: one rounded-square dot per 9 px cell, source-coloured with a gamma lift and saturation boost so navy paint stays visible on the navy panel, gaps transparent. It is baked by `scripts/build-dot-matrix.mjs` from the full-quality model and is never filtered at runtime (no blur, no drop-shadow; the shadow is a separate static element). It is fetched and decoded at idle so the first navigation does not pop it in.
 - **Track-line SVG motifs**, telemetry/HUD graphic elements, carbon-weave texture at low opacity on panels.
 - **Avoid:** stock "developer at laptop" photos, generic 3D blobs, gradient-mesh backgrounds, emoji icons.
 

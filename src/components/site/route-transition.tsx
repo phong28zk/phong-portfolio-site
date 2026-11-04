@@ -10,6 +10,8 @@ import { driver } from '../../content/driver'
 // magnify with scale). This hull is the logo's "zone": an angular slanted banner
 // that reads as the brand silhouette and swallows the screen cleanly.
 const LOGO_ASPECT = 238 / 1079
+// LED-grid RB22 baked by scripts/build-dot-matrix.mjs (transparent WebP, 1714x918).
+const CAR_SRC = '/media/dot-matrix/rb22-dot-matrix-alpha.webp'
 const LOGO_HULL: ReadonlyArray<readonly [number, number]> = [
   [0, 0.2059], [0.0046, 0.1807], [0.0371, 0.0084], [0.0389, 0],
   [0.7071, 0], [0.9805, 0.416], [0.9991, 0.5462], [0.9296, 0.9244],
@@ -73,6 +75,24 @@ export function RouteTransition() {
     return () => window.removeEventListener('resize', update)
   }, [])
 
+  // Fetch and decode the car once the page is idle, so the first navigation
+  // shows it already painted instead of popping in. Skipped under reduced
+  // motion, where the transition never plays.
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const warm = () => {
+      const img = new Image()
+      img.src = CAR_SRC
+      img.decode().catch(() => {})
+    }
+    if ('requestIdleCallback' in window) {
+      const id = window.requestIdleCallback(warm, { timeout: 4000 })
+      return () => window.cancelIdleCallback(id)
+    }
+    const id = globalThis.setTimeout(warm, 1500)
+    return () => globalThis.clearTimeout(id)
+  }, [])
+
   useEffect(() => {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const panel = panelRef.current
@@ -120,7 +140,7 @@ export function RouteTransition() {
         .set(panel, { autoAlpha: 1, yPercent: 100 })
         .set(header, { autoAlpha: 0, y: -16 })
         .set(number, { autoAlpha: 0, yPercent: 90, scale: 0.92 })
-        .set(car, { autoAlpha: 0, x: '58vw', y: '-50vh', scale: 1.06, filter: 'blur(14px)' })
+        .set(car, { autoAlpha: 0, x: '58vw', y: '-50vh', scale: 1.06, rotation: 0 })
         .set([...smoke, ...smokeExit], { autoAlpha: 0, scale: 0.4 })
         .to(panel, { yPercent: 0, duration: 0.4, ease: 'expo.out' })
         // pit-stop header + stopwatch begins
@@ -129,7 +149,7 @@ export function RouteTransition() {
         // No.28 rises on the back layer
         .to(number, { autoAlpha: 1, yPercent: 0, scale: 1, duration: 0.5, ease: 'power3.out' }, 0.16)
         // car dives into the box (top-right -> centre, pushed a little low)
-        .to(car, { autoAlpha: 1, x: '0vw', y: '8vh', scale: 1, filter: 'blur(0px)', duration: 0.46, ease: 'power3.out' }, 0.2)
+        .to(car, { autoAlpha: 1, x: '0vw', y: '8vh', scale: 1, duration: 0.46, ease: 'power3.out' }, 0.2)
         // idle exhaust drifts off the rear while parked
         .to(smoke, { autoAlpha: 0.4, scale: 1, duration: 0.5, ease: 'power2.out', stagger: 0.06 }, 0.5)
         // the stop — a small jack settle while the clock runs
@@ -137,8 +157,9 @@ export function RouteTransition() {
         // launch out — explosive F1 launch nose-first to bottom-left.
         // expo.in slams acceleration hard; exits well off-screen before fading;
         // near-1 scale (a launching car doesn't shrink — shrink kills launch read);
-        // heavy blur for speed streak; rotation adds kinetic energy.
-        .to(car, { x: '-82vw', y: '72vh', scale: 0.95, rotation: -4, filter: 'blur(26px)', autoAlpha: 0, duration: 0.36, ease: 'expo.in' }, 1.25)
+        // rotation adds kinetic energy. No blur filter: the dot grid is the look,
+        // and a filter would re-rasterise 1700px of dots every frame.
+        .to(car, { x: '-82vw', y: '72vh', scale: 0.95, rotation: -4, autoAlpha: 0, duration: 0.36, ease: 'expo.in' }, 1.25)
         .to(number, { autoAlpha: 0, yPercent: -30, duration: 0.4, ease: 'power2.in' }, 1.32)
         .to(smoke, { autoAlpha: 0.55, scale: 1.7, duration: 0.5, ease: 'power1.out' }, 1.25)
         .to(smokeExit, { autoAlpha: 0.75, scale: 1.3, duration: 0.5, ease: 'power2.out', stagger: 0.08 }, 1.3)
@@ -245,18 +266,28 @@ export function RouteTransition() {
         {driver.number}
       </span>
 
-      {/* cut-out car — front layer, small enough that the 28 reads behind it */}
+      {/* dot-matrix RB22 — front layer, small enough that the 28 reads behind it.
+          The shadow is its own static element so the dots never get filtered. */}
       <div
         ref={carRef}
         className="absolute inset-0 flex items-center justify-center will-change-transform"
         style={{ zIndex: 3 }}
       >
-        <img
-          src="/media/mclaren-car.webp"
-          alt=""
-          className="h-auto w-[min(52vw,720px)] select-none drop-shadow-[0_30px_60px_rgba(0,0,0,0.55)]"
-          draggable={false}
-        />
+        <div className="relative w-[clamp(320px,56vw,760px)]">
+          <span
+            aria-hidden
+            className="absolute inset-x-[12%] bottom-[2%] h-[16%] rounded-full bg-black/55 blur-[28px]"
+          />
+          <img
+            src={CAR_SRC}
+            width={1714}
+            height={918}
+            alt=""
+            decoding="async"
+            className="relative block h-auto w-full select-none"
+            draggable={false}
+          />
+        </div>
       </div>
 
       {/* brand sign-off */}
