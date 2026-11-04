@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
+import { CAR_WAIT_MS, createIntroCarPass, IntroCarLayer, PASS_SECONDS } from './intro-car-pass'
+import type { IntroCarPass } from './intro-car-pass'
 
 const COLUMNS = [0, 1, 2, 3, 4]
 const ROWS = [0, 1]
@@ -11,6 +13,8 @@ const MESH_ON =
   'radial-gradient(circle, rgba(120,0,0,0.65) 1.1px, transparent 1.5px)'
 
 const INTRO_PLAYED_KEY = 'rs-played'
+/** Fired on window when the intro ends or is skipped; other heavy loaders wait for it (see route-transition.tsx). */
+export const INTRO_END_EVENT = 'rs-intro-end'
 let introPlayedInRuntime = false
 
 function hasPlayedIntro() {
@@ -35,15 +39,27 @@ function markIntroPlayed() {
  * Cinematic F1 race-start intro, shown once per session on first load. Five
  * black light pods (two LED lamps each) illuminate red one column at a time at
  * a deliberate ~0.5s cadence, hold, then all go out together — the
- * "it's lights out and away we go" moment — and the gantry launches up to
- * reveal the site. Skippable by click. No-op under reduced motion / replay.
+ * "it's lights out and away we go" moment. The screen drops dark, the live RB22
+ * (with a synthesised engine pass) crosses it at speed without stopping, and the
+ * curtain then lifts to reveal the site. The 3D car loads while the lights run.
+ * Skippable by click. No-op under reduced motion / replay.
  */
 export function RaceStartIntro() {
   const rootRef = useRef<HTMLDivElement>(null)
+  const carPassRef = useRef<IntroCarPass | null>(null)
   const [done, setDone] = useState(false)
+
+  // The intro owns a 3D scene and an audio context while it runs; this frees them wherever it ends.
+  const endIntro = () => {
+    carPassRef.current?.dispose()
+    carPassRef.current = null
+    delete document.documentElement.dataset.intro
+    window.dispatchEvent(new Event(INTRO_END_EVENT))
+  }
 
   const skipIntro = () => {
     markIntroPlayed()
+    endIntro()
     setDone(true)
   }
 
@@ -64,16 +80,28 @@ export function RaceStartIntro() {
     const lamps = q('[data-on]')
     const go = q('[data-go]')
     const gantry = q('[data-gantry]')
+    const dark = q('[data-dark]')
+    const skipHint = q('[data-skip-hint]')
 
     gsap.set(root, { autoAlpha: 1, yPercent: 0 })
     gsap.set(lamps, { autoAlpha: 0 })
     gsap.set(go, { autoAlpha: 0, scale: 0.98, y: 16 })
     gsap.set(gantry, { autoAlpha: 0, scale: 1, y: -24 })
+    gsap.set(dark, { autoAlpha: 0 })
+
+    // Start loading the car now: the light sequence is the time it has to arrive.
+    document.documentElement.dataset.intro = 'running'
+    const carPass = createIntroCarPass(root)
+    carPassRef.current = carPass
+    let killed = false
 
     let frameId = 0
     const tl = gsap.timeline({
       paused: true,
-      onComplete: () => setDone(true),
+      onComplete: () => {
+        endIntro()
+        setDone(true)
+      },
     })
     tl.to(gantry, { autoAlpha: 1, y: 0, duration: 0.55, ease: 'power2.out' }, 0)
     // lights come on, one column every ~0.5s — deliberate, not rushed
@@ -81,10 +109,23 @@ export function RaceStartIntro() {
       tl.to(q(`[data-col="${c}"]`), { autoAlpha: 1, duration: 0.2, ease: 'power2.out' }, 0.7 + c * 0.5)
     })
     // hold the tension, then LIGHTS OUT — all out, the line appears, launch away
-    tl.to(lamps, { autoAlpha: 0, duration: 0.12, ease: 'power2.out' }, '+=0.95')
-      .to(go, { autoAlpha: 1, scale: 1, y: 0, duration: 0.46, ease: 'back.out(1.7)' }, '<0.04')
-      .to(gantry, { scale: 1.12, autoAlpha: 0, duration: 0.6, ease: 'power2.in' }, '+=0.5')
-      .to(root, { yPercent: -100, duration: 0.7, ease: 'expo.inOut' }, '<0.12')
+    tl.addLabel('out', '+=0.95')
+      .to(lamps, { autoAlpha: 0, duration: 0.12, ease: 'power2.out' }, 'out')
+      .to(go, { autoAlpha: 1, scale: 1, y: 0, duration: 0.46, ease: 'back.out(1.7)' }, 'out+=0.04')
+      // a beat on the line, then the whole screen drops dark
+      .to([gantry, go, skipHint], { scale: 1.08, autoAlpha: 0, duration: 0.35, ease: 'power2.in' }, 'out+=0.55')
+      .to(dark, { autoAlpha: 1, duration: 0.35, ease: 'power2.in' }, 'out+=0.55')
+      // hold in the dark only if the car is not ready yet (capped; the poster crosses instead if it never comes)
+      .add(() => {
+        tl.pause()
+        void Promise.race([carPass.ready, new Promise((resolve) => globalThis.setTimeout(resolve, CAR_WAIT_MS))]).then(() => {
+          if (!killed) tl.resume()
+        })
+      }, 'out+=0.9')
+    tl.addLabel('pass', 'out+=0.92')
+    carPass.addTo(tl, 'pass')
+    // the car is at the edge of the frame: lift the curtain as it clears
+    tl.to(root,{ yPercent: -100, duration: 0.7, ease: 'expo.inOut' }, `pass+=${PASS_SECONDS - 0.1}`)
 
     frameId = window.requestAnimationFrame(() => {
       markIntroPlayed()
@@ -92,8 +133,10 @@ export function RaceStartIntro() {
     })
 
     return () => {
+      killed = true
       window.cancelAnimationFrame(frameId)
       tl.kill()
+      endIntro()
     }
   }, [])
 
@@ -162,7 +205,11 @@ export function RaceStartIntro() {
         </span>
       </div>
 
-      <span aria-hidden className="absolute bottom-8 z-[2] font-mono text-[0.6rem] uppercase tracking-[0.3em] text-muted">
+      {/* the screen goes dark after the lights, then the car crosses it */}
+      <div data-dark aria-hidden className="pointer-events-none absolute inset-0 opacity-0" style={{ background: '#010208', zIndex: 3 }} />
+      <IntroCarLayer />
+
+      <span data-skip-hint aria-hidden className="absolute bottom-8 z-[2] font-mono text-[0.6rem] uppercase tracking-[0.3em] text-muted">
         click to skip
       </span>
     </div>

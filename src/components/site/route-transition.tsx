@@ -3,6 +3,8 @@ import gsap from 'gsap'
 import { useRouter } from '@tanstack/react-router'
 import { driver } from '../../content/driver'
 import type { CarScene } from './rb22-transition-scene'
+import { INTRO_END_EVENT } from './race-start-intro'
+import { makeSmokeCloud } from './smoke-cloud-texture'
 
 // Convex hull of the TNP28 logo alpha, normalised to its 1079×238 box (0..1).
 // A convex polygon is the one shape that, scaled from an interior point, clears
@@ -29,39 +31,6 @@ const FALLBACK_SMOKE = { points: [{ x: 0.64, y: 0.5 }, { x: 0.72, y: 0.4 }], beh
 const CAR_REST_Y_VH = 8
 const TYRE_PUFFS = 12
 
-/**
- * A billowing smoke cloud drawn from overlapping soft blobs, returned as a data URL. A plain radial gradient reads
- * as a glow; the lumpy outline and uneven density are what make it read as tyre smoke.
- */
-function makeSmokeCloud(): string {
-  const size = 256
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return ''
-  for (let i = 0; i < 34; i++) {
-    const angle = Math.random() * Math.PI * 2
-    const dist = Math.random() * size * 0.26
-    const x = size / 2 + Math.cos(angle) * dist
-    const y = size / 2 + Math.sin(angle) * dist
-    const radius = size * (0.1 + Math.random() * 0.15)
-    const shade = 214 + Math.floor(Math.random() * 38)
-    const blob = ctx.createRadialGradient(x, y, 0, x, y, radius)
-    blob.addColorStop(0, `rgba(${shade},${shade + 2},${shade + 8},${0.1 + Math.random() * 0.3})`)
-    blob.addColorStop(1, `rgba(${shade},${shade + 2},${shade + 8},0)`)
-    ctx.fillStyle = blob
-    ctx.fillRect(0, 0, size, size)
-  }
-  // fade the whole cloud out toward its edge so it never shows a hard border
-  ctx.globalCompositeOperation = 'destination-in'
-  const fade = ctx.createRadialGradient(size / 2, size / 2, size * 0.18, size / 2, size / 2, size / 2)
-  fade.addColorStop(0, 'rgba(0,0,0,1)')
-  fade.addColorStop(1, 'rgba(0,0,0,0)')
-  ctx.fillStyle = fade
-  ctx.fillRect(0, 0, size, size)
-  return canvas.toDataURL('image/png')
-}
 const LOGO_HULL: ReadonlyArray<readonly [number, number]> = [
   [0, 0.2059], [0.0046, 0.1807], [0.0371, 0.0084], [0.0389, 0],
   [0.7071, 0], [0.9805, 0.416], [0.9991, 0.5462], [0.9296, 0.9244],
@@ -152,19 +121,29 @@ export function RouteTransition() {
         })
         .catch(() => {})
     }
+    // While the race-start intro runs it has its own 3D car on screen; loading a second copy of the model
+    // at the same time would only slow it down, so wait for it to finish.
+    const warmWhenIntroDone = () => {
+      if (document.documentElement.dataset.intro === 'running') {
+        window.addEventListener(INTRO_END_EVENT, warm, { once: true })
+        return
+      }
+      warm()
+    }
     const onResize = () => sceneRef.current?.resize()
     window.addEventListener('resize', onResize)
     let cancelIdle: () => void
     if ('requestIdleCallback' in window) {
-      const id = window.requestIdleCallback(warm, { timeout: 4000 })
+      const id = window.requestIdleCallback(warmWhenIntroDone, { timeout: 4000 })
       cancelIdle = () => window.cancelIdleCallback(id)
     } else {
-      const id = globalThis.setTimeout(warm, 1500)
+      const id = globalThis.setTimeout(warmWhenIntroDone, 1500)
       cancelIdle = () => globalThis.clearTimeout(id)
     }
     return () => {
       cancelled = true
       cancelIdle()
+      window.removeEventListener(INTRO_END_EVENT, warm)
       window.removeEventListener('resize', onResize)
       sceneRef.current?.dispose()
       sceneRef.current = null
