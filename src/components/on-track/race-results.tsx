@@ -1,24 +1,40 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { projects } from '../../content/projects'
+import { isScrolling } from '../../lib/scroll-state'
 
 /**
  * Featured-products table: each product reveals detail on hover (desktop) or
  * tap (touch). One open at a time; the first is open by default.
+ *
+ * Hover opens a row only on real mouse movement and never while the page is
+ * scrolling: rows gliding under a parked cursor must not flip open and change
+ * the list height mid-scroll.
  */
 export function RaceResults() {
   const [active, setActive] = useState<string>(projects[0].id)
+  const lastPointer = useRef({ x: -1, y: -1 })
+
+  const openOnRealHover = (e: React.PointerEvent, id: string) => {
+    if (e.pointerType !== 'mouse') return
+    // Chrome replays a synthetic move at the old position after a scroll ends;
+    // only a changed position counts as the user actually moving the mouse.
+    const moved = e.clientX !== lastPointer.current.x || e.clientY !== lastPointer.current.y
+    lastPointer.current = { x: e.clientX, y: e.clientY }
+    if (!moved || isScrolling()) return
+    setActive((current) => (current === id ? current : id))
+  }
 
   return (
     <ul data-reveal className="border-t border-line/70">
       {projects.map((p) => {
         const open = active === p.id
         return (
-          <li key={p.id} className="border-b border-line/70">
+          <li key={p.id} className="border-b border-line/70 [contain:layout_paint]">
             <button
               type="button"
               data-cursor
               aria-expanded={open}
-              onMouseEnter={() => setActive(p.id)}
+              onPointerMove={(e) => openOnRealHover(e, p.id)}
               onClick={() => setActive(open ? '' : p.id)}
               onFocus={() => setActive(p.id)}
               className="group grid w-full grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2 py-6 text-left lg:grid-cols-[3rem_minmax(0,1fr)_minmax(13rem,17rem)_12rem] xl:grid-cols-[3rem_minmax(0,1fr)_18rem_12rem]"
