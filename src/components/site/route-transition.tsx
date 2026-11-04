@@ -16,6 +16,10 @@ const LOGO_ASPECT = 238 / 1079
 // scripts/build-dot-matrix.mjs (transparent WebP, 1714x918) stands in for it.
 const CAR_SRC = '/media/dot-matrix/rb22-dot-matrix-alpha.webp'
 const CAR_MODEL = '/models/rb22.glb'
+// Launch wheelspin: the driven rear axle is turned at about 11,000 rpm (the engine range of a launch)
+// while the fronts are still rolling slowly, which is what pushes the car away and burns the tyres.
+const LAUNCH_RPM = 11000
+const LAUNCH_WHEELSPIN = (LAUNCH_RPM * 2 * Math.PI) / 60
 const LOGO_HULL: ReadonlyArray<readonly [number, number]> = [
   [0, 0.2059], [0.0046, 0.1807], [0.0371, 0.0084], [0.0389, 0],
   [0.7071, 0], [0.9805, 0.416], [0.9991, 0.5462], [0.9296, 0.9244],
@@ -138,6 +142,7 @@ export function RouteTransition() {
     const q = gsap.utils.selector(panel)
     const smoke = q('[data-smoke]')
     const smokeExit = q('[data-smoke-exit]')
+    const tyreSmoke = q('[data-tyre-smoke]')
     const header = q('[data-header]')[0]
     const timer = q('[data-timer]')[0]
 
@@ -154,7 +159,7 @@ export function RouteTransition() {
       stopTick()
       const scene = sceneRef.current
       if (scene) gsap.killTweensOf(scene.drive)
-      gsap.killTweensOf([panel, number, car, header, knockout, koGroup, solidLogo, ...smoke, ...smokeExit])
+      gsap.killTweensOf([panel, number, car, header, knockout, koGroup, solidLogo, ...smoke, ...smokeExit, ...tyreSmoke])
       // Banner geometry from real px: a hull box this wide, centred, plus the
       // scale that grows it past the screen corners (+margin) for a 100% clear.
       const cx = window.innerWidth / 2
@@ -177,7 +182,7 @@ export function RouteTransition() {
         // If interrupted, force EVERY full-screen layer hidden so none linger.
         .timeline({
           onInterrupt: () => {
-            gsap.set([panel, knockout, solidLogo], { autoAlpha: 0 })
+            gsap.set([panel, knockout, solidLogo, ...tyreSmoke], { autoAlpha: 0 })
             stopTick()
           },
         })
@@ -187,12 +192,12 @@ export function RouteTransition() {
         .set(panel, { autoAlpha: 1, yPercent: 100 })
         .set(header, { autoAlpha: 0, y: -16 })
         .set(number, { autoAlpha: 0, yPercent: 90, scale: 0.92 })
-        .set(car, { autoAlpha: 0, x: '58vw', y: '-50vh', scale: 1.06, rotation: 0 })
+        .set(car, { autoAlpha: 0, x: '90vw', y: '-35vh', scale: 0.85, rotation: 0 })
         // the car arrives rolling, yawed toward the box
         .add(() => {
-          if (scene) Object.assign(scene.drive, { spin: 44, yaw: 0.5 })
+          if (scene) Object.assign(scene.drive, { spin: 48, rearSpin: 0, yaw: 0.18 })
         })
-        .set([...smoke, ...smokeExit], { autoAlpha: 0, scale: 0.4 })
+        .set([...smoke, ...smokeExit, ...tyreSmoke], { autoAlpha: 0, scale: 0.4 })
         .to(panel, { yPercent: 0, duration: 0.4, ease: 'expo.out' })
         // pit-stop header + stopwatch begins
         .to(header, { autoAlpha: 1, y: 0, duration: 0.3, ease: 'power3.out' }, 0.12)
@@ -200,23 +205,28 @@ export function RouteTransition() {
         // No.28 rises on the back layer
         .to(number, { autoAlpha: 1, yPercent: 0, scale: 1, duration: 0.5, ease: 'power3.out' }, 0.16)
         // car dives into the box (top-right -> centre, pushed a little low)
-        .to(car, { autoAlpha: 1, x: '0vw', y: '8vh', scale: 1, duration: 0.46, ease: 'power3.out' }, 0.2)
+        .to(car, { autoAlpha: 1, x: '0vw', y: '8vh', scale: 1, duration: 0.6, ease: 'power3.out' }, 0.2)
+        // the car drives in along its own axis: down-left at the slope of its wheelbase on screen
+
         // wheels slow to a stop as the car settles into the box, the body swings square
-        .to(scene?.drive ?? {}, { yaw: 0, duration: 0.46, ease: 'power3.out' }, 0.2)
+        .to(scene?.drive ?? {}, { yaw: 0, duration: 0.6, ease: 'power3.out' }, 0.2)
         // the wheels keep turning fast through the dive and only wind down as the car settles
         .to(scene?.drive ?? {}, { spin: 0, duration: 0.95, ease: 'power2.out' }, 0.2)
         // idle exhaust drifts off the rear while parked
         .to(smoke, { autoAlpha: 0.4, scale: 1, duration: 0.5, ease: 'power2.out', stagger: 0.06 }, 0.5)
         // the stop — a small jack settle while the clock runs
-        .to(car, { y: '9.4vh', duration: 0.14, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 0.82)
-        // launch out — explosive F1 launch nose-first to bottom-left.
-        // expo.in slams acceleration hard; exits well off-screen before fading;
-        // near-1 scale (a launching car doesn't shrink — shrink kills launch read);
-        // rotation adds kinetic energy. No blur filter: the dot grid is the look,
-        // and a filter would re-rasterise 1700px of dots every frame.
-        .to(car, { x: '-96vw', y: '78vh', scale: 0.95, rotation: -4, autoAlpha: 0, duration: 0.36, ease: 'expo.in' }, 1.25)
+        .to(car, { y: '9.4vh', duration: 0.14, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 0.9)
+        // the rear axle revs up against the brakes: wheelspin builds and tyre smoke boils off behind the rear wheels
+        .to(scene?.drive ?? {}, { rearSpin: LAUNCH_WHEELSPIN, duration: 0.25, ease: 'power2.in' }, 1.0)
+        .to(tyreSmoke, { autoAlpha: 0.75, scale: 1, duration: 0.3, ease: 'power2.out', stagger: 0.05 }, 1.02)
+        // ...and is left hanging where the car was as it launches away, thinning out
+        .to(tyreSmoke, { autoAlpha: 0, scale: 2.2, duration: 0.8, ease: 'power1.out' }, 1.35)
+        // launch out — explosive F1 launch nose-first along the car's own axis (down-left).
+        // expo.in slams acceleration hard and the car grows as the nose comes toward the
+        // camera, clearing the screen before it fades. The canvas is never filtered.
+        .to(car, { x: '-98vw', y: '58vh', scale: 1.2, autoAlpha: 0, duration: 0.4, ease: 'expo.in' }, 1.25)
         // wheels spin up and the body slews as it launches
-        .to(scene?.drive ?? {}, { spin: 90, yaw: -0.3, duration: 0.36, ease: 'expo.in' }, 1.25)
+        .to(scene?.drive ?? {}, { spin: 90, yaw: -0.12, duration: 0.4, ease: 'expo.in' }, 1.25)
         .to(number, { autoAlpha: 0, yPercent: -30, duration: 0.4, ease: 'power2.in' }, 1.32)
         .to(smoke, { autoAlpha: 0.55, scale: 1.7, duration: 0.5, ease: 'power1.out' }, 1.25)
         .to(smokeExit, { autoAlpha: 0.75, scale: 1.3, duration: 0.5, ease: 'power2.out', stagger: 0.08 }, 1.3)
@@ -292,8 +302,8 @@ export function RouteTransition() {
       {/* exhaust trail — drifts off the rear (upper-right) while parked */}
       <div aria-hidden className="absolute inset-0">
         {[
-          'left-[60%] top-[40%] h-[32vh] w-[32vh]',
-          'left-[69%] top-[34%] h-[24vh] w-[24vh]',
+          'left-[78%] top-[44%] h-[32vh] w-[32vh]',
+          'left-[86%] top-[38%] h-[24vh] w-[24vh]',
         ].map((pos) => (
           <span
             key={pos}
@@ -304,11 +314,28 @@ export function RouteTransition() {
         ))}
       </div>
 
+      {/* tyre smoke — boils off the rear tyres under launch wheelspin */}
+      <div aria-hidden className="absolute inset-0">
+        {[
+          'left-[79%] top-[54%] h-[26vh] w-[26vh]',
+          'left-[84%] top-[49%] h-[34vh] w-[34vh]',
+          'left-[89%] top-[43%] h-[40vh] w-[40vh]',
+          'left-[74%] top-[57%] h-[20vh] w-[20vh]',
+        ].map((pos) => (
+          <span
+            key={pos}
+            data-tyre-smoke
+            className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full blur-[34px] ${pos}`}
+            style={{ background: 'radial-gradient(circle, color-mix(in oklab, #e9edf2 62%, transparent), transparent 70%)' }}
+          />
+        ))}
+      </div>
+
       {/* accent smoke burst — billows off the rear as the car launches out */}
       <div aria-hidden className="absolute inset-0">
         {[
-          'left-[55%] top-[47%] h-[42vh] w-[42vh]',
-          'left-[64%] top-[39%] h-[30vh] w-[30vh]',
+          'left-[72%] top-[48%] h-[42vh] w-[42vh]',
+          'left-[82%] top-[42%] h-[30vh] w-[30vh]',
         ].map((pos) => (
           <span
             key={pos}
@@ -335,7 +362,7 @@ export function RouteTransition() {
         className="absolute inset-0 flex items-center justify-center will-change-transform"
         style={{ zIndex: 3 }}
       >
-        <div className="relative aspect-[3/2] w-[min(98vw,150vh,1500px)] min-w-[360px]">
+        <div className="relative aspect-[2/1] w-[min(98vw,150vh,1600px)] min-w-[360px]">
           {/* stand-in: roughly the footprint of the 3D car, which has its own ground shadow */}
           <img
             ref={carImgRef}

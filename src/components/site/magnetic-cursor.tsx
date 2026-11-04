@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 
 /**
- * Gold ring cursor that eases toward the pointer and locks onto
+ * Racing-number cursor: the No. 28 in the slanted Red Bull sticker style (red digits, white border)
+ * that eases toward the pointer and swells over
  * interactive elements ([data-cursor], a, button). Renders invisibly until it
  * confirms a fine pointer with motion allowed, so touch/headless never show a
- * stray ring. The native cursor stays as the real affordance otherwise.
+ * stray badge. The native cursor stays as the real affordance otherwise.
  *
  * No loop of its own: position follows through gsap.quickTo (driven by the
  * shared GSAP ticker, idle when the pointer is still) and the hover / logo
@@ -13,8 +14,7 @@ import gsap from 'gsap'
  * written straight to the <img>, so no React render happens in the pointer path.
  */
 export function MagneticCursor() {
-  const ringRef = useRef<HTMLDivElement>(null)
-  const dotRef = useRef<HTMLDivElement>(null)
+  const numberRef = useRef<HTMLDivElement>(null)
   const logoRef = useRef<HTMLDivElement>(null)
   const logoImgRef = useRef<HTMLImageElement>(null)
   const [active, setActive] = useState(false)
@@ -24,23 +24,20 @@ export function MagneticCursor() {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!fine || reduced) return
 
-    const ring = ringRef.current!
-    const dot = dotRef.current!
+    const number = numberRef.current!
     const logo = logoRef.current!
     const logoImg = logoImgRef.current!
 
     const centre = { x: innerWidth / 2, y: innerHeight / 2 }
-    gsap.set([ring, dot, logo], { xPercent: -50, yPercent: -50, ...centre })
-    gsap.set(ring, { opacity: 0.6, scale: 1 })
+    gsap.set([number, logo], { xPercent: -50, yPercent: -50, ...centre })
+    gsap.set(number, { opacity: 1, scale: 1 })
     gsap.set(logo, { opacity: 0, scale: 0.4 })
 
-    const follow = { duration: 0.45, ease: 'power3.out' }
-    const ringX = gsap.quickTo(ring, 'x', follow)
-    const ringY = gsap.quickTo(ring, 'y', follow)
+    const follow = { duration: 0.3, ease: 'power3.out' }
+    const numberX = gsap.quickTo(number, 'x', follow)
+    const numberY = gsap.quickTo(number, 'y', follow)
     const logoX = gsap.quickTo(logo, 'x', follow)
     const logoY = gsap.quickTo(logo, 'y', follow)
-    const dotX = gsap.quickSetter(dot, 'x', 'px')
-    const dotY = gsap.quickSetter(dot, 'y', 'px')
 
     let hovering = false
     let onLogo = false
@@ -49,16 +46,15 @@ export function MagneticCursor() {
     // fades out; only replaced when a new logo zone is entered.
     let currentSrc = ''
 
-    // Over a logo zone the ring and dot recede so the brand chip reads cleanly.
+    // Over a logo zone the number recedes so the brand chip reads cleanly.
     const applyState = () => {
-      gsap.to(ring, {
-        scale: onLogo ? 1 : hovering ? 1.9 : 1,
-        opacity: onLogo ? 0.25 : hovering ? 1 : 0.6,
+      gsap.to(number, {
+        scale: onLogo ? 0.8 : hovering ? 1.5 : 1,
+        opacity: onLogo ? 0.2 : 1,
         duration: 0.25,
         ease: 'power2.out',
         overwrite: 'auto',
       })
-      gsap.to(dot, { opacity: onLogo ? 0 : 1, duration: 0.2, overwrite: 'auto' })
       gsap.to(logo, { opacity: onLogo ? 1 : 0, scale: onLogo ? 1 : 0.4, duration: 0.2, overwrite: 'auto' })
     }
 
@@ -66,15 +62,13 @@ export function MagneticCursor() {
       if (!started) {
         started = true
         setActive(true)
-        gsap.set([ring, logo], { x: e.clientX, y: e.clientY })
+        gsap.set([number, logo], { x: e.clientX, y: e.clientY })
       } else {
-        ringX(e.clientX)
-        ringY(e.clientY)
+        numberX(e.clientX)
+        numberY(e.clientY)
         logoX(e.clientX)
         logoY(e.clientY)
       }
-      dotX(e.clientX)
-      dotY(e.clientY)
 
       const target = e.target as HTMLElement | null
       const nextHovering = Boolean(target?.closest('a, button, [data-cursor]'))
@@ -96,7 +90,7 @@ export function MagneticCursor() {
 
     return () => {
       window.removeEventListener('pointermove', onMove)
-      gsap.killTweensOf([ring, dot, logo])
+      gsap.killTweensOf([number, logo])
       document.documentElement.style.cursor = ''
     }
   }, [])
@@ -107,12 +101,23 @@ export function MagneticCursor() {
       className="pointer-events-none fixed inset-0 transition-opacity duration-300"
       style={{ zIndex: 'var(--z-cursor)', opacity: active ? 1 : 0 }}
     >
-      <div
-        ref={ringRef}
-        className="fixed left-0 top-0 h-9 w-9 rounded-full border border-accent"
-        style={{ boxShadow: '0 0 18px color-mix(in oklab, var(--color-accent) 45%, transparent)' }}
-      />
-      <div ref={dotRef} className="fixed left-0 top-0 h-1.5 w-1.5 rounded-full bg-accent-hi" />
+      {/* No. 28 sticker: each digit is a thick stroke drawn twice, a wide white one under the red one for the
+          border, then skewed into the slanted racing-number style. */}
+      <div ref={numberRef} className="fixed left-0 top-0 h-9 w-[58px] drop-shadow-[0_2px_6px_rgba(0,0,0,0.55)]">
+        <svg viewBox="0 0 80 52" className="h-full w-full overflow-visible" fill="none" strokeLinecap="butt">
+          <g transform="translate(10 0) skewX(-12)">
+            {[
+              { stroke: '#fff', width: 11.5, join: 'round' as const },
+              { stroke: 'var(--color-rb-red)', width: 6.5, join: 'miter' as const },
+            ].map(({ stroke, width, join }) => (
+              <g key={stroke} stroke={stroke} strokeWidth={width} strokeLinejoin={join}>
+                <path d="M8 10H28V26H8V42H30" />
+                <path d="M44 10H64V42H44Z M44 26H64" />
+              </g>
+            ))}
+          </g>
+        </svg>
+      </div>
       {/* Brand chip: a light, padded backdrop so logos with any background read
           well, ringed in accent to stay on-system. Always rendered and toggled
           through scale/opacity so the swap stays GPU-cheap and layout-stable. */}

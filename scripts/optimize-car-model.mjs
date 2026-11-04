@@ -23,10 +23,12 @@ const arg = (name, fallback) => (args.includes(`--${name}`) ? args[args.indexOf(
 const SOURCE = arg('source', 'assets-src/rb22/rb22-original.glb')
 const FULL_OUT = 'assets-src/rb22/rb22-wheels-split-full.glb'
 const WEB_OUT = 'public/models/rb22.glb'
-const TRIANGLE_BUDGET = Number(arg('tris', 145000))
+const TRIANGLE_BUDGET = Number(arg('tris', 190000))
 
 // Materials whose geometry is entirely wheel (hub, tyre, brake disc).
 const WHEEL_MATERIALS = new Set(['redbull_wheel_hub.007', 'sidewall.007', 'discs.007'])
+// The floor, its strakes and edge wings: seen large and low in the transition, so they keep every triangle.
+const FLOOR_MATERIALS = new Set(['redbull_carbon2.007'])
 // Interior parts hidden by the bodywork; dropping them saves geometry and textures.
 const INTERIOR_MATERIALS = new Set(['redbull_steeringwheel.004', 'sw_decals.004', 'gp21_LCD.003'])
 const SIMPLIFY_MIN_TRIANGLES = 1500
@@ -187,8 +189,8 @@ await doc.transform(dedup(), weld())
 // mesh is simplified, so only large primitives are reduced and they absorb the budget.
 const primitiveTriangles = (p) => (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3
 const allPrimitives = doc.getRoot().listMeshes().flatMap((m) => m.listPrimitives())
-// The wheels are never simplified: they sit in the foreground of the transition, and a reduced hub or tyre reads as a different wheel.
-const large = allPrimitives.filter((p) => primitiveTriangles(p) > SIMPLIFY_MIN_TRIANGLES && !WHEEL_MATERIALS.has(p.getMaterial()?.getName()))
+// The wheels and the floor are never simplified: they sit in the foreground of the transition, and a reduced hub, tyre or floor edge reads as a different car.
+const large = allPrimitives.filter((p) => primitiveTriangles(p) > SIMPLIFY_MIN_TRIANGLES && !WHEEL_MATERIALS.has(p.getMaterial()?.getName()) && !FLOOR_MATERIALS.has(p.getMaterial()?.getName()))
 const keptTriangles = allPrimitives.reduce((s, p) => s + primitiveTriangles(p), 0) - large.reduce((s, p) => s + primitiveTriangles(p), 0)
 const largeTriangles = large.reduce((s, p) => s + primitiveTriangles(p), 0)
 const ratio = Math.min(1, Math.max(0.05, (TRIANGLE_BUDGET - keptTriangles) / largeTriangles))

@@ -14,30 +14,38 @@ import {
   PMREMGenerator,
   Scene,
   ShadowMaterial,
+  DataTexture,
+  RepeatWrapping,
+  RedFormat,
   Texture,
   Vector3,
   WebGLRenderer,
 } from 'three'
-import type { Material, MeshStandardMaterial, Object3D } from 'three'
+import type { Material, MeshPhysicalMaterial, Object3D } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 
 /**
- * Raised front-right three-quarter, nose to the lower-left: the showroom angle of
- * the reference render (about 47 degrees round from the nose, 38 degrees above the track).
+ * Front-right three-quarter, nose to the lower-left: the showroom angle of the final
+ * reference render (about 62 degrees round from the nose, 27 degrees above the track).
  */
-const VIEW_DIRECTION = new Vector3(0.58, 0.62, 0.54).normalize()
+const VIEW_DIRECTION = new Vector3(0.787, 0.454, 0.418).normalize()
 /** Share of the half-frame the car may fill; the rest leaves room for the yaw swing and the wheels. */
 const FIT_MARGIN = 0.78
 /** The canvas never renders wider than this many device pixels. */
 const MAX_RENDER_WIDTH = 2400
 /** Multiplier on the carbon-fibre albedo (floor, wings, bargeboards). */
-const CARBON_LIFT = 2.4
+const CARBON_LIFT = 1.7
+/** Multiplier on the tyre albedo. */
+const RUBBER_LIFT = 2.6
 
 /** Handle returned by `createCarScene`; the transition drives `drive` and calls `render` each tick. */
 export interface CarScene {
-  /** Animated by the timeline: wheel spin in rad/s and body yaw in rad. */
-  drive: { spin: number; yaw: number }
+  /**
+   * Animated by the timeline: wheel spin in rad/s (all four wheels, the rolling speed), extra wheelspin on the
+   * two rear wheels in rad/s (the driven axle breaking traction) and body yaw in rad.
+   */
+  drive: { spin: number; rearSpin: number; yaw: number }
   /** Draws one frame. `dt` is the elapsed time in seconds. */
   render(dt: number): void
   /** Re-reads the canvas CSS size (call on window resize). */
@@ -129,6 +137,52 @@ function sharpenTextures(root: Object3D, anisotropy: number) {
   })
 }
 
+/** Fine speckle for the rubber, tiled over the tyre so the sidewall and shoulder are not a flat black. */
+function createRubberBump(): DataTexture {
+  const size = 256
+  const data = new Uint8Array(size * size)
+  for (let i = 0; i < data.length; i++) data[i] = 96 + Math.random() * 120
+  const texture = new DataTexture(data, size, size, RedFormat)
+  texture.wrapS = texture.wrapT = RepeatWrapping
+  texture.repeat.set(36, 36)
+  texture.needsUpdate = true
+  return texture
+}
+
+/**
+ * Surface tuning on top of the exported materials. The carbon albedo is nearly black, so the floor, wings and
+ * bargeboards drop out as flat dark shapes: lift it and put a gloss coat over the weave so the studio softboxes
+ * slide across it like they do on the reference render. Tyres get a lighter, satin rubber with a speckle bump.
+ */
+function tuneMaterials(root: Object3D, anisotropy: number) {
+  const rubberBump = createRubberBump()
+  rubberBump.anisotropy = anisotropy
+  root.traverse((o) => {
+    const mesh = o as Mesh
+    if (!mesh.isMesh) return
+    const materials: Material[] = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+    for (const material of materials) {
+      const lit = material as MeshPhysicalMaterial
+      // Livery decals and plain panels keep their pigment: the exported specular was washing red and yellow to pink and peach.
+      if (/^(redbull_decals|redbull_detail|redbull_color|generics2|redbull_number)/.test(lit.name) && lit.isMeshPhysicalMaterial) lit.specularIntensity = 0.35
+      if (lit.name.startsWith('redbull_carbon')) {
+        lit.color.setScalar(CARBON_LIFT)
+        if (lit.isMeshPhysicalMaterial) {
+          lit.clearcoat = 0.7
+          lit.clearcoatRoughness = 0.18
+        }
+      } else if (lit.name === 'sidewall.007') {
+        lit.specularIntensity = 0.3
+        lit.color.setScalar(RUBBER_LIFT)
+        lit.roughness = 0.5
+        lit.bumpMap = rubberBump
+        lit.bumpScale = 1.4
+        lit.needsUpdate = true
+      }
+    }
+  })
+}
+
 /**
  * Builds the live RB22 for the route transition: transparent canvas, a dark
  * softbox studio for reflections (no HDR download), a shadow-casting key light, a
@@ -149,7 +203,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
   const studio = createStudio()
   const environment = pmrem.fromScene(studio, 0.03).texture
   scene.environment = environment
-  scene.environmentIntensity = 1.15
+  scene.environmentIntensity = 0.85
 
   const loader = new GLTFLoader()
   loader.setMeshoptDecoder(MeshoptDecoder)
@@ -167,17 +221,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
     if (mesh.isMesh) mesh.castShadow = true
   })
   sharpenTextures(model, renderer.capabilities.getMaxAnisotropy())
-  // The carbon albedo is nearly black, so the floor, wing and bargeboards drop out as flat dark shapes under a
-  // dark studio; lifting it shows the weave and the floor's form the way a lit showroom render does.
-  model.traverse((o) => {
-    const mesh = o as Mesh
-    if (!mesh.isMesh) return
-    const materials: Material[] = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-    for (const material of materials) {
-      const lit = material as MeshStandardMaterial
-      if (lit.name.startsWith('redbull_carbon')) lit.color.setScalar(CARBON_LIFT)
-    }
-  })
+  tuneMaterials(model, renderer.capabilities.getMaxAnisotropy())
   const points = samplePoints(model)
   let sx = 0, sz = 0
   for (let i = 0; i < points.length; i += 3) { sx += points[i]; sz += points[i + 2] }
@@ -193,7 +237,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
   ground.receiveShadow = true
   scene.add(ground)
 
-  const key = new DirectionalLight(0xffffff, 1.4)
+  const key = new DirectionalLight(0xffffff, 0.9)
   key.position.set(-reach * 0.8, reach * 1.4, reach * 0.7)
   key.castShadow = true
   key.shadow.mapSize.set(2048, 2048)
@@ -201,10 +245,10 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
   key.shadow.bias = -0.0004
   const cover = reach * 0.75
   Object.assign(key.shadow.camera, { left: -cover, right: cover, top: cover, bottom: -cover, near: 0.1, far: reach * 6 })
-  const rim = new DirectionalLight(0x8fb4ff, 2.4)
+  const rim = new DirectionalLight(0x8fb4ff, 1.4)
   rim.position.set(-reach, reach * 0.5, -reach * 1.1)
   // A low light from the front-left skims across the floor and the wing surfaces, bringing out the carbon weave.
-  const kicker = new DirectionalLight(0xe4ecff, 1.6)
+  const kicker = new DirectionalLight(0xe4ecff, 0.8)
   kicker.position.set(-reach * 1.2, reach * 0.22, reach)
   scene.add(key, rim, kicker)
 
@@ -212,7 +256,13 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
   const fitted = samplePoints(model)
   fitCamera(camera, fitted)
 
-  const drive = { spin: 0, yaw: 0 }
+  // The car faces +Z, so the two wheels furthest back along Z are the driven rear axle.
+  model.updateMatrixWorld(true)
+  const wheelZ = new Map(wheels.map((w) => [w, w.getWorldPosition(new Vector3()).z]))
+  const middleZ = [...wheelZ.values()].reduce((a, b) => a + b, 0) / wheelZ.size
+  const rearWheels = new Set(wheels.filter((w) => (wheelZ.get(w) ?? 0) < middleZ))
+
+  const drive = { spin: 0, rearSpin: 0, yaw: 0 }
 
   const resize = () => {
     const width = canvas.clientWidth
@@ -234,7 +284,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
     resize,
     render(dt) {
       // Forward rolling: the wheel top moves toward +Z, the way the car faces.
-      for (const wheel of wheels) wheel.rotation.x += drive.spin * dt
+      for (const wheel of wheels) wheel.rotation.x += (drive.spin + (rearWheels.has(wheel) ? drive.rearSpin : 0)) * dt
       pivot.rotation.y = drive.yaw
       renderer.render(scene, camera)
     },
