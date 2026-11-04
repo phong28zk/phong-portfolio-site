@@ -28,7 +28,7 @@ export type TelemetryStat = {
 
 export const telemetry: TelemetryStat[] = [
   { id: 'years', value: 2, label: 'Years in production' },
-  { id: 'builds', value: 4, label: 'Featured products' },
+  { id: 'builds', value: 6, label: 'Featured products' },
   { id: 'volume', value: 20, prefix: '$', suffix: 'M', label: 'Tx volume, MoneyFi' },
   { id: 'components', value: 45, suffix: '+', label: 'Components shipped' },
 ]

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { projects } from '../../content/projects'
 import { isScrolling } from '../../lib/scroll-state'
+import { ProjectVisual } from '../visuals/project-visual'
 
 /**
  * Featured-products table: each product reveals detail on hover (desktop) or
@@ -77,6 +78,7 @@ export function RaceResults() {
                     </div>
                   </div>
                 </div>
+                {p.visual && open && <ProjectVisual id={p.visual} />}
               </div>
             </div>
           </li>

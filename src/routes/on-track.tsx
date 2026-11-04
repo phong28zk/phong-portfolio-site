@@ -8,7 +8,7 @@ export const Route = createFileRoute('/on-track')({
       {
         name: 'description',
         content:
-          'Featured products: MoneyFi, TWDAgentsHub, Shiru and ckforensics, plus experience at Twendee, Tinasoft and Viettel High Tech.',
+          'Featured products: MoneyFi, TWDAgentsHub, Shiru, ckforensics, Daily DB Schedule and the Copilot skill packs, plus experience at Twendee, Tinasoft and Viettel High Tech.',
       },
     ],
   }),

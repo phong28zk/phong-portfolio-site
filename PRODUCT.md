@@ -14,7 +14,7 @@ brand
 
 ## Product Purpose
 
-A personal portfolio for **Tran Nam Phong** — "Frontend Developer | Forward Deployed AI Engineer", No. **28** — built as a high-performance developer portfolio with a Red Bull RB22-inspired visual language (an unofficial fan-made site, not affiliated with Red Bull). It is developer-first: a typography-led hero, telemetry-style career stats, a `Featured Products` table of shipped products (MoneyFi, Shiru, TWDAgentsHub, ckforensics), a `GARAGE` of his frontend and agentic tooling stack, and an `OFF TRACK` human side.
+A personal portfolio for **Tran Nam Phong** — "Frontend Developer | Forward Deployed AI Engineer", No. **28** — built as a high-performance developer portfolio with a Red Bull RB22-inspired visual language (an unofficial fan-made site, not affiliated with Red Bull). It is developer-first: a typography-led hero, telemetry-style career stats, a `Featured Products` table of shipped products (MoneyFi, Shiru, TWDAgentsHub, ckforensics, Daily DB Schedule, Copilot skill packs), a `GARAGE` of his frontend and agentic tooling stack, and an `OFF TRACK` human side.
 
 The visual framing makes the portfolio memorable in a sea of dark-mode card grids, while every flourish stays anchored to verifiable work. Success = a hiring manager remembers the developer, trusts the numbers, and sends the message.
 

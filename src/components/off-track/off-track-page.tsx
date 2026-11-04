@@ -6,6 +6,7 @@ import { OffTrackHero } from './off-track-hero'
 import { ProfilePit } from './profile-pit'
 import { OpenSource } from './open-source'
 import { EducationHonours } from './education-honours'
+import { QualiDuelCard } from '../visuals/quali-duel-card'
 
 export function OffTrackPage() {
   const scope = useRef<HTMLElement>(null)
@@ -26,6 +27,7 @@ export function OffTrackPage() {
           intro="Outside client work, this is what gets shipped."
         />
         <OpenSource />
+        <QualiDuelCard />
       </section>
 
       <section className="mx-auto max-w-7xl px-6 pb-24 sm:px-10">

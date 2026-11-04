@@ -1,5 +1,6 @@
 // Featured products + experience. Sourced from the CV.
 // English-only content.
+import type { ProjectVisualId } from './work-visuals'
 
 export type Project = {
   id: string
@@ -10,6 +11,8 @@ export type Project = {
   stack: string[]
   outcome: string
   bullets: string[]
+  /** Diagram shown inside the open row (see work-visuals.ts). */
+  visual?: ProjectVisualId
 }
 
 export const projects: Project[] = [
@@ -72,6 +75,37 @@ export const projects: Project[] = [
       'Surfaces token usage and cost, touched files and workflow insights.',
       'Added interactive hunk-by-hunk review flows and cross-platform npm distribution after 40+ commits.',
     ],
+    visual: 'ckforensics',
+  },
+  {
+    id: 'daily-db',
+    code: 'P05',
+    name: 'Daily DB Schedule',
+    role: 'Creator',
+    year: 'Oct 2026 – Present',
+    stack: ['Cloudflare Workers', 'Durable Objects', 'SQLite + FTS5', 'PGlite'],
+    outcome: 'Private, login-gated, runs on Cloudflare',
+    bullets: [
+      'Turns daily database lesson files into a study app: markdown rendered from SQLite with accent-insensitive FTS5 search.',
+      'Runs on Cloudflare: a Worker checks login, origin and request size, and a Durable Object keeps the single owner’s data in SQLite with migrations and a point-in-time bookmark.',
+      'Adds Leitner spaced review and an in-browser PostgreSQL sandbox on PGlite.',
+    ],
+    visual: 'daily-db',
+  },
+  {
+    id: 'skill-packs',
+    code: 'P06',
+    name: 'Copilot Skill Packs (fe + sys)',
+    role: 'Creator',
+    year: 'Oct 2026 – Present',
+    stack: ['GitHub Copilot skills', 'Markdown + CSV', 'Node.js', 'PGlite'],
+    outcome: 'Measured: 40 of 111 verified rows were wrong, then downgraded',
+    bullets: [
+      'Two skill packs for GitHub Copilot, one for frontend and one for systems and databases: a decision table in SKILL.md points each question to a CSV data row marked verified or unverified.',
+      'An answer checker scores the skill choice and the cited row ids. The regex layer caught 32 of 37 seeded bugs.',
+      'Re-checking against sources found 40 of 111 verified rows wrong (36.0%), so all 40 were downgraded. Behaviour on real Copilot has not been run yet.',
+    ],
+    visual: 'skill-packs',
   },
 ]
 

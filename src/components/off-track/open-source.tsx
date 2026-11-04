@@ -1,4 +1,5 @@
 import { openSource } from '../../content/about'
+import { ProjectVisual } from '../visuals/project-visual'
 
 /** Featured open-source project (ckforensics) as a single bordered panel. */
 export function OpenSource() {
@@ -20,7 +21,11 @@ export function OpenSource() {
         ))}
       </ul>
 
-      <div className="mt-9 flex flex-wrap items-center justify-between gap-6">
+      <div className="mt-9">
+        <ProjectVisual id="ckforensics" />
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-6">
         <ul className="flex flex-wrap gap-2">
           {openSource.stack.map((s) => (
             <li key={s} className="border border-line px-2.5 py-1 font-mono text-[0.68rem] text-muted">
