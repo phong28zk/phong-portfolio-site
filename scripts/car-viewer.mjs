@@ -9,6 +9,8 @@
  *   transparent  1 for a transparent background
  *   dist         camera distance as a multiple of the model's bounding diagonal (default 0.62)
  *   exposure     tone-mapping exposure (default 1)
+ *   key          intensity of an extra directional key light (default none)
+ *   hide         comma-separated material names to hide (e.g. sponsor decals)
  *   spin         1 to rotate every "wheel-*" node by 0.7 rad about X
  */
 import { createServer } from 'node:http'
@@ -39,9 +41,17 @@ const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder)
 const gltf = await loader.loadAsync(q.get('model'))
 if (q.get('spin')) gltf.scene.traverse((o) => { if (o.name.startsWith('wheel-')) o.rotation.x += 0.7 })
+const hide = new Set((q.get('hide') || '').split(',').filter(Boolean))
+if (hide.size) gltf.scene.traverse((o) => { if (o.isMesh && hide.has(o.material.name)) o.visible = false })
 scene.add(gltf.scene)
 const box = new THREE.Box3().setFromObject(gltf.scene)
 const c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() * Number(q.get('dist') || 0.62)
+const keyLight = Number(q.get('key') || 0)
+if (keyLight) {
+  const sun = new THREE.DirectionalLight(0xffffff, keyLight)
+  sun.position.copy(c).add(new THREE.Vector3(-0.6, 1, 0.9).multiplyScalar(r))
+  scene.add(sun)
+}
 const cam = new THREE.PerspectiveCamera(32, W / H, 0.1, 100)
 window.shoot = (v) => {
   cam.position.copy(c).add(new THREE.Vector3(...v).normalize().multiplyScalar(r)); cam.lookAt(c); renderer.render(scene, cam)
