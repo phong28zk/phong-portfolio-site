@@ -17,6 +17,9 @@ import {
   DataTexture,
   RepeatWrapping,
   RedFormat,
+  CircleGeometry,
+  DoubleSide,
+  SRGBColorSpace,
   Texture,
   Vector3,
   WebGLRenderer,
@@ -46,11 +49,53 @@ export interface CarScene {
    * two rear wheels in rad/s (the driven axle breaking traction) and body yaw in rad.
    */
   drive: { spin: number; rearSpin: number; yaw: number }
+  /**
+   * Where the rear tyres touch the ground and which way "behind the car" points, as fractions of the canvas
+   * (0..1, y down), for the car square-on (yaw 0). Lets the page place tyre smoke on the real contact patches.
+   */
+  rearSmokeAnchors(): { points: { x: number; y: number }[]; behind: { x: number; y: number } }
   /** Draws one frame. `dt` is the elapsed time in seconds. */
   render(dt: number): void
   /** Re-reads the canvas CSS size (call on window resize). */
   resize(): void
   dispose(): void
+}
+
+/**
+ * A wheel spinning at 11,000 rpm turns about three times per frame, which strobes into a slow or reversed spin.
+ * Each frame the wheels turn at most this far (about a third of a turn, always forward), and a motion-blur disc
+ * over the rear wheels sells the speed that the rotation can no longer show.
+ */
+const MAX_WHEEL_STEP = 2.0
+/** Rear wheelspin (rad/s) at which the blur disc is fully opaque. */
+const FULL_BLUR_SPIN = 420
+const MAX_BLUR_OPACITY = 0.88
+
+/** Radial smear that stands in for a wheel too fast to see: dark tyre ring, lighter rim ring, dark hub. */
+function createWheelBlurTexture(): Texture {
+  const size = 256
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')!
+  const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
+  gradient.addColorStop(0, 'rgba(26,28,34,0.85)')
+  gradient.addColorStop(0.2, 'rgba(34,36,44,0.8)')
+  gradient.addColorStop(0.3, 'rgba(92,98,110,0.7)')
+  gradient.addColorStop(0.55, 'rgba(64,68,78,0.72)')
+  gradient.addColorStop(0.64, 'rgba(18,18,20,0.95)')
+  gradient.addColorStop(0.74, 'rgba(18,18,20,0.95)')
+  gradient.addColorStop(0.8, 'rgba(150,30,52,0.7)')
+  gradient.addColorStop(0.88, 'rgba(120,26,46,0.62)')
+  gradient.addColorStop(0.93, 'rgba(18,18,20,0.95)')
+  gradient.addColorStop(0.97, 'rgba(14,14,16,0.92)')
+  gradient.addColorStop(1, 'rgba(14,14,16,0)')
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, size, size)
+  const texture = new Texture(canvas)
+  texture.colorSpace = SRGBColorSpace
+  texture.needsUpdate = true
+  return texture
 }
 
 /** Samples world-space vertex positions of every mesh under `root` (every other vertex is plenty for framing). */
@@ -216,7 +261,8 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
   pivot.add(model)
   const wheels: Object3D[] = []
   model.traverse((o) => {
-    if (o.name.startsWith('wheel-')) wheels.push(o)
+    // Only the wheel node itself (wheel-xp-yn, ...), not the per-material meshes inside it, which would spin twice over.
+    if (/^wheel-x[pn]-y[pn]$/.test(o.name)) wheels.push(o)
     const mesh = o as Mesh
     if (mesh.isMesh) mesh.castShadow = true
   })
@@ -264,6 +310,29 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
 
   const drive = { spin: 0, rearSpin: 0, yaw: 0 }
 
+  // One motion-blur disc per rear wheel, parked just outside the outer sidewall and fading in with wheelspin.
+  const blurTexture = createWheelBlurTexture()
+  const blurDiscs: Mesh[] = []
+  for (const wheel of rearWheels) {
+    const worldBox = new Box3().setFromObject(wheel)
+    const low = wheel.worldToLocal(worldBox.min.clone())
+    const high = wheel.worldToLocal(worldBox.max.clone())
+    const radius = Math.max(Math.abs(high.y - low.y), Math.abs(high.z - low.z)) / 2
+    // wheel-xp-* sits on the +X side of the car, wheel-xn-* on the -X side: the outer face points away from the centre line
+    const side = wheel.name.includes('-xn-') ? -1 : 1
+    const outerX = side * (Math.abs(high.x - low.x) / 2 + radius * 0.01)
+    const disc = new Mesh(
+      new CircleGeometry(radius, 64),
+      new MeshBasicMaterial({ map: blurTexture, transparent: true, opacity: 0, depthWrite: false, side: DoubleSide, toneMapped: false }),
+    )
+    disc.rotation.y = Math.PI / 2
+    disc.position.set((high.x + low.x) / 2 + outerX, (high.y + low.y) / 2, (high.z + low.z) / 2)
+    disc.visible = false
+    disc.renderOrder = 2
+    wheel.add(disc)
+    blurDiscs.push(disc)
+  }
+
   const resize = () => {
     const width = canvas.clientWidth
     const height = canvas.clientHeight
@@ -282,9 +351,42 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
   return {
     drive,
     resize,
+    rearSmokeAnchors() {
+      const yaw = pivot.rotation.y
+      pivot.rotation.y = 0
+      scene.updateMatrixWorld(true)
+      const project = (p: Vector3) => {
+        const ndc = p.clone().project(camera)
+        return { x: (ndc.x + 1) / 2, y: (1 - ndc.y) / 2 }
+      }
+      const points = [...rearWheels].map((wheel) => {
+        const contact = wheel.getWorldPosition(new Vector3())
+        contact.y = box.min.y
+        return project(contact)
+      })
+      // "behind" = the screen-space direction of the car's -Z axis, as a unit vector in canvas-fraction units
+      const origin = new Vector3(0, box.min.y, 0)
+      const a = project(origin)
+      const b = project(origin.clone().add(new Vector3(0, 0, -reach * 0.25)))
+      const aspect = camera.aspect
+      const dx = (b.x - a.x) * aspect
+      const dy = b.y - a.y
+      const len = Math.hypot(dx, dy) || 1
+      pivot.rotation.y = yaw
+      scene.updateMatrixWorld(true)
+      return { points, behind: { x: dx / len / aspect, y: dy / len } }
+    },
     render(dt) {
-      // Forward rolling: the wheel top moves toward +Z, the way the car faces.
-      for (const wheel of wheels) wheel.rotation.x += (drive.spin + (rearWheels.has(wheel) ? drive.rearSpin : 0)) * dt
+      // Forward rolling: the wheel top moves toward +Z, the way the car faces. Capped so fast spin never strobes backwards.
+      for (const wheel of wheels) {
+        const speed = drive.spin + (rearWheels.has(wheel) ? drive.rearSpin : 0)
+        wheel.rotation.x += Math.min(speed * dt, MAX_WHEEL_STEP)
+      }
+      const blur = Math.min(1, Math.max(0, (drive.rearSpin - 60) / (FULL_BLUR_SPIN - 60))) * MAX_BLUR_OPACITY
+      for (const disc of blurDiscs) {
+        disc.visible = blur > 0.01
+        ;(disc.material as MeshBasicMaterial).opacity = blur
+      }
       pivot.rotation.y = drive.yaw
       renderer.render(scene, camera)
     },

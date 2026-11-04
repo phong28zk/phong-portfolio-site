@@ -20,6 +20,48 @@ const CAR_MODEL = '/models/rb22.glb'
 // while the fronts are still rolling slowly, which is what pushes the car away and burns the tyres.
 const LAUNCH_RPM = 11000
 const LAUNCH_WHEELSPIN = (LAUNCH_RPM * 2 * Math.PI) / 60
+// The rear axle starts revving at REV_AT, the car sits revving and smoking until LAUNCH_AT, then goes.
+const REV_AT = 0.9
+const LAUNCH_AT = 1.4
+// Where the rear contact patches sit in the canvas (fractions) if the 3D scene is not loaded; "behind" points up-right.
+const FALLBACK_SMOKE = { points: [{ x: 0.64, y: 0.5 }, { x: 0.72, y: 0.4 }], behind: { x: 0.7, y: -0.5 } }
+// The parked car's centre sits this far below the viewport centre (vh), matching the dive tween.
+const CAR_REST_Y_VH = 8
+const TYRE_PUFFS = 12
+
+/**
+ * A billowing smoke cloud drawn from overlapping soft blobs, returned as a data URL. A plain radial gradient reads
+ * as a glow; the lumpy outline and uneven density are what make it read as tyre smoke.
+ */
+function makeSmokeCloud(): string {
+  const size = 256
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return ''
+  for (let i = 0; i < 34; i++) {
+    const angle = Math.random() * Math.PI * 2
+    const dist = Math.random() * size * 0.26
+    const x = size / 2 + Math.cos(angle) * dist
+    const y = size / 2 + Math.sin(angle) * dist
+    const radius = size * (0.1 + Math.random() * 0.15)
+    const shade = 214 + Math.floor(Math.random() * 38)
+    const blob = ctx.createRadialGradient(x, y, 0, x, y, radius)
+    blob.addColorStop(0, `rgba(${shade},${shade + 2},${shade + 8},${0.1 + Math.random() * 0.3})`)
+    blob.addColorStop(1, `rgba(${shade},${shade + 2},${shade + 8},0)`)
+    ctx.fillStyle = blob
+    ctx.fillRect(0, 0, size, size)
+  }
+  // fade the whole cloud out toward its edge so it never shows a hard border
+  ctx.globalCompositeOperation = 'destination-in'
+  const fade = ctx.createRadialGradient(size / 2, size / 2, size * 0.18, size / 2, size / 2, size / 2)
+  fade.addColorStop(0, 'rgba(0,0,0,1)')
+  fade.addColorStop(1, 'rgba(0,0,0,0)')
+  ctx.fillStyle = fade
+  ctx.fillRect(0, 0, size, size)
+  return canvas.toDataURL('image/png')
+}
 const LOGO_HULL: ReadonlyArray<readonly [number, number]> = [
   [0, 0.2059], [0.0046, 0.1807], [0.0371, 0.0084], [0.0389, 0],
   [0.7071, 0], [0.9805, 0.416], [0.9991, 0.5462], [0.9296, 0.9244],
@@ -145,6 +187,11 @@ export function RouteTransition() {
     const tyreSmoke = q('[data-tyre-smoke]')
     const header = q('[data-header]')[0]
     const timer = q('[data-timer]')[0]
+    // Three different clouds, shared out among the puffs.
+    const clouds = [makeSmokeCloud(), makeSmokeCloud(), makeSmokeCloud()].map((url) => `url(${url})`)
+    tyreSmoke.forEach((puff, i) => {
+      puff.style.backgroundImage = clouds[i % clouds.length]
+    })
 
     // Draws the 3D car every GSAP tick while a transition runs (the context is idle otherwise).
     const tick = (_time: number, deltaMs: number) => sceneRef.current?.render(Math.min(deltaMs, 50) / 1000)
@@ -178,6 +225,37 @@ export function RouteTransition() {
       }
       renderTime()
 
+      // Tyre smoke: puffs spawn on the rear contact patches of the parked car (read from the 3D scene, so they
+      // land on the real tyres), swell, then drift backwards and thin out. They stay where the car was when it launches.
+      const buildTyreSmoke = () => {
+        const smokeTl = gsap.timeline()
+        const canvas = carCanvasRef.current
+        const width = canvas?.clientWidth || Math.min(window.innerWidth * 0.98, window.innerHeight * 1.5, 1600)
+        const height = canvas?.clientHeight || width / 2
+        const anchors = scene?.rearSmokeAnchors() ?? FALLBACK_SMOKE
+        const left = cx - width / 2
+        const top = cy + (window.innerHeight * CAR_REST_Y_VH) / 100 - height / 2
+        const behindX = anchors.behind.x * width
+        const behindY = anchors.behind.y * height
+        const behindLen = Math.hypot(behindX, behindY) || 1
+        const dirX = behindX / behindLen
+        const dirY = behindY / behindLen
+        tyreSmoke.forEach((puff, i) => {
+          const p = anchors.points[i % anchors.points.length]
+          const jitter = () => (Math.random() - 0.5) * window.innerHeight * 0.03
+          // start a little way behind the tyre so the smoke leaves it clear: the wheelspin has to stay visible
+          const lead = window.innerHeight * 0.07
+          const x0 = left + p.x * width + dirX * lead + jitter()
+          const y0 = top + p.y * height + dirY * lead + jitter()
+          const drift = window.innerHeight * (0.1 + 0.22 * Math.random())
+          const start = REV_AT + 0.08 + (i / TYRE_PUFFS) * (LAUNCH_AT - REV_AT + 0.1)
+          smokeTl
+            .fromTo(puff, { xPercent: -50, yPercent: -50, x: x0, y: y0, scale: 0.3, rotation: Math.random() * 360, autoAlpha: 0 }, { scale: 0.9, autoAlpha: 0.7, duration: 0.2, ease: 'power2.out' }, start)
+            .to(puff, { x: x0 + dirX * drift, y: y0 + dirY * drift, scale: 2.4, rotation: `+=${(Math.random() - 0.5) * 80}`, autoAlpha: 0, duration: 0.95, ease: 'power1.out' }, start + 0.2)
+        })
+        return smokeTl
+      }
+
       tlRef.current = gsap
         // If interrupted, force EVERY full-screen layer hidden so none linger.
         .timeline({
@@ -195,7 +273,7 @@ export function RouteTransition() {
         .set(car, { autoAlpha: 0, x: '90vw', y: '-35vh', scale: 0.85, rotation: 0 })
         // the car arrives rolling, yawed toward the box
         .add(() => {
-          if (scene) Object.assign(scene.drive, { spin: 48, rearSpin: 0, yaw: 0.18 })
+          if (scene) Object.assign(scene.drive, { spin: 96, rearSpin: 0, yaw: 0.18 })
         })
         .set([...smoke, ...smokeExit, ...tyreSmoke], { autoAlpha: 0, scale: 0.4 })
         .to(panel, { yPercent: 0, duration: 0.4, ease: 'expo.out' })
@@ -216,40 +294,39 @@ export function RouteTransition() {
         .to(smoke, { autoAlpha: 0.4, scale: 1, duration: 0.5, ease: 'power2.out', stagger: 0.06 }, 0.5)
         // the stop — a small jack settle while the clock runs
         .to(car, { y: '9.4vh', duration: 0.14, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 0.9)
-        // the rear axle revs up against the brakes: wheelspin builds and tyre smoke boils off behind the rear wheels
-        .to(scene?.drive ?? {}, { rearSpin: LAUNCH_WHEELSPIN, duration: 0.25, ease: 'power2.in' }, 1.0)
-        .to(tyreSmoke, { autoAlpha: 0.75, scale: 1, duration: 0.3, ease: 'power2.out', stagger: 0.05 }, 1.02)
-        // ...and is left hanging where the car was as it launches away, thinning out
-        .to(tyreSmoke, { autoAlpha: 0, scale: 2.2, duration: 0.8, ease: 'power1.out' }, 1.35)
+        // the rear axle revs against the brakes: wheelspin builds (hidden behind a blur disc once it is too fast to see)
+        // while tyre smoke boils off the rear contact patches and is left hanging there as the car launches away
+        .to(scene?.drive ?? {}, { rearSpin: LAUNCH_WHEELSPIN, duration: 0.3, ease: 'power2.in' }, REV_AT)
+        .add(buildTyreSmoke(), 0)
         // launch out — explosive F1 launch nose-first along the car's own axis (down-left).
         // expo.in slams acceleration hard and the car grows as the nose comes toward the
         // camera, clearing the screen before it fades. The canvas is never filtered.
-        .to(car, { x: '-98vw', y: '58vh', scale: 1.2, autoAlpha: 0, duration: 0.4, ease: 'expo.in' }, 1.25)
+        .to(car, { x: '-98vw', y: '58vh', scale: 1.2, autoAlpha: 0, duration: 0.4, ease: 'expo.in' }, LAUNCH_AT)
         // wheels spin up and the body slews as it launches
-        .to(scene?.drive ?? {}, { spin: 90, yaw: -0.12, duration: 0.4, ease: 'expo.in' }, 1.25)
-        .to(number, { autoAlpha: 0, yPercent: -30, duration: 0.4, ease: 'power2.in' }, 1.32)
-        .to(smoke, { autoAlpha: 0.55, scale: 1.7, duration: 0.5, ease: 'power1.out' }, 1.25)
-        .to(smokeExit, { autoAlpha: 0.75, scale: 1.3, duration: 0.5, ease: 'power2.out', stagger: 0.08 }, 1.3)
-        // car has cleared (~1.67). The brand sign-off lands — the accent panel
+        .to(scene?.drive ?? {}, { spin: 180, yaw: -0.12, duration: 0.4, ease: 'expo.in' }, LAUNCH_AT)
+        .to(number, { autoAlpha: 0, yPercent: -30, duration: 0.4, ease: 'power2.in' }, LAUNCH_AT + 0.07)
+        .to(smoke, { autoAlpha: 0.55, scale: 1.7, duration: 0.5, ease: 'power1.out' }, LAUNCH_AT)
+        .to(smokeExit, { autoAlpha: 0.75, scale: 1.3, duration: 0.5, ease: 'power2.out', stagger: 0.08 }, LAUNCH_AT + 0.05)
+        // car has cleared. The brand sign-off lands — the accent panel
         // pops in with the real black TNP28 on top (the "solid" beat).
-        .to(header, { autoAlpha: 0, y: -10, duration: 0.22, ease: 'power2.in' }, 1.7)
+        .to(header, { autoAlpha: 0, y: -10, duration: 0.22, ease: 'power2.in' }, LAUNCH_AT + 0.45)
         .fromTo(
           knockout,
           { autoAlpha: 0, scale: 0.9 },
           { autoAlpha: 1, scale: 1, duration: 0.46, ease: 'expo.out' },
-          1.78,
+          LAUNCH_AT + 0.53,
         )
         .fromTo(
           solidLogo,
           { autoAlpha: 0 },
           { autoAlpha: 1, duration: 0.2, ease: 'power2.out' },
-          1.84,
+          LAUNCH_AT + 0.59,
         )
-        .to([...smoke, ...smokeExit], { autoAlpha: 0, scale: 2, duration: 0.5, ease: 'power1.out' }, 1.8)
+        .to([...smoke, ...smokeExit], { autoAlpha: 0, scale: 2, duration: 0.5, ease: 'power1.out' }, LAUNCH_AT + 0.55)
         // hide the solid logo → the mask's TNP28 strokes become transparent
         // windows (the new page peeks through the mark).
-        .to(solidLogo, { autoAlpha: 0, duration: 0.12, ease: 'power1.out' }, 2.5)
-        .to(panel, { autoAlpha: 0, duration: 0.32, ease: 'power2.inOut' }, 2.52)
+        .to(solidLogo, { autoAlpha: 0, duration: 0.12, ease: 'power1.out' }, LAUNCH_AT + 1.25)
+        .to(panel, { autoAlpha: 0, duration: 0.32, ease: 'power2.inOut' }, LAUNCH_AT + 1.27)
         // SWALLOW: the convex banner hull grows from the viewport centre. Being
         // convex with the origin inside it, it clears 100% — no gold bays like
         // the letterforms / raw logo strokes leave.
@@ -258,10 +335,10 @@ export function RouteTransition() {
           svgOrigin: `${cx} ${cy}`,
           duration: 0.72,
           ease: 'power2.inOut',
-        }, 2.72)
+        }, LAUNCH_AT + 1.47)
         // banner has swallowed the screen — page already fully shown; a short
         // fade clears the now-invisible surface cleanly.
-        .to(knockout, { autoAlpha: 0, duration: 0.18, ease: 'power1.out' }, 3.42)
+        .to(knockout, { autoAlpha: 0, duration: 0.18, ease: 'power1.out' }, LAUNCH_AT + 2.17)
         // final guaranteed-hidden state for every full-screen layer + reset the
         // banner to collapsed so the next navigation starts clean.
         .set([panel, knockout, solidLogo], { autoAlpha: 0 })
@@ -314,21 +391,25 @@ export function RouteTransition() {
         ))}
       </div>
 
-      {/* tyre smoke — boils off the rear tyres under launch wheelspin */}
-      <div aria-hidden className="absolute inset-0">
-        {[
-          'left-[79%] top-[54%] h-[26vh] w-[26vh]',
-          'left-[84%] top-[49%] h-[34vh] w-[34vh]',
-          'left-[89%] top-[43%] h-[40vh] w-[40vh]',
-          'left-[74%] top-[57%] h-[20vh] w-[20vh]',
-        ].map((pos) => (
-          <span
-            key={pos}
-            data-tyre-smoke
-            className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full blur-[34px] ${pos}`}
-            style={{ background: 'radial-gradient(circle, color-mix(in oklab, #e9edf2 62%, transparent), transparent 70%)' }}
-          />
-        ))}
+      {/* tyre smoke — puffs placed by the timeline on the rear contact patches; the layer sits behind the car so the smoke billows out from behind the tyres */}
+      <div aria-hidden className="absolute inset-0" style={{ zIndex: 4 }}>
+        {Array.from({ length: TYRE_PUFFS }, (_, i) => {
+          const size = 24 + ((i * 7) % 5) * 5
+          return (
+            <span
+              key={i}
+              data-tyre-smoke
+              className="absolute left-0 top-0 blur-[3px]"
+              style={{
+                width: `${size}vh`,
+                height: `${size}vh`,
+                opacity: 0,
+                visibility: 'hidden',
+                backgroundSize: '100% 100%',
+              }}
+            />
+          )
+        })}
       </div>
 
       {/* accent smoke burst — billows off the rear as the car launches out */}
