@@ -3,8 +3,8 @@
  *
  * Renders the full-quality wheel-split model in headless Chromium on a
  * transparent canvas (front three-quarter view, nose to the lower-left, the
- * heading of the previous cut-out), then quantises the render into a grid of
- * rounded-square dots that keep the source colour, on a transparent background.
+ * heading of the previous cut-out), then overlays an LED grid of rounded-square
+ * dots: the shaded 3D render stays visible, the gaps between dots are darkened.
  *
  * Usage: node scripts/build-dot-matrix.mjs [--model <glb>] [--cell 9] [--preview <png>]
  * Output: public/media/dot-matrix/rb22-dot-matrix-alpha.webp
@@ -18,19 +18,19 @@ import { GL_ARGS, modelUrl, startViewer } from './car-viewer.mjs'
 const argv = process.argv.slice(2)
 const opt = (name, fallback) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : fallback)
 const model = opt('--model', 'assets-src/rb22/rb22-wheels-split-full.glb')
-const CELL = Number(opt('--cell', 6))
+const CELL = Number(opt('--cell', 8))
 const preview = opt('--preview', null)
+const sourceOut = opt('--source', null) // saves the undotted fitted render, for comparison
 const OUT = 'public/media/dot-matrix/rb22-dot-matrix-alpha.webp'
 const W = 1714
 const H = 918
 const MARGIN = 28
 // Dot geometry: a squircle (superellipse n=4) a little smaller than its cell.
-const DOT = CELL * 0.84
-// Dark paint and tyres vanish on the navy panel, so each dot gets a gamma lift
-// (hue kept) and a saturation boost, as LED panels show colour punchier than paint.
-const GAMMA = 0.72
-const SATURATION = 1.45
-const CONTRAST = 1.18 // S-curve strength around mid grey, keeps edges and panel lines readable
+const DOT = CELL * 0.8
+// Brightness left in the gaps between dots (0 = black, 1 = no grid)
+// and how much of each pixel's own colour survives against the cell average.
+const GAP = 0.18
+const DETAIL = 0.7
 // Sponsor and number decals are noise at dot size, so they are hidden in the render.
 const HIDDEN_MATERIALS = ['redbull_decals.005', 'sw_decals.004', 'redbull_number_3.005']
 // Front-right view, flatter than a top-down three-quarter so the car fills the wide
@@ -45,7 +45,7 @@ async function renderCar() {
   try {
     const page = await browser.newPage({ viewport: { width: RENDER.w, height: RENDER.h } })
     page.on('pageerror', (e) => console.log('pageerror', String(e).slice(0, 200)))
-    await page.goto(`http://localhost:${viewer.port}/?model=${modelUrl(model)}&w=${RENDER.w}&h=${RENDER.h}&transparent=1&dist=1.3&exposure=1.5&key=2.2&hide=${HIDDEN_MATERIALS.join(',')}`)
+    await page.goto(`http://localhost:${viewer.port}/?model=${modelUrl(model)}&w=${RENDER.w}&h=${RENDER.h}&transparent=1&dist=1.3&exposure=1.5&key=2.2&rim=3&hide=${HIDDEN_MATERIALS.join(',')}`)
     await page.waitForFunction(() => window.ready, null, { timeout: 180000 })
     await page.evaluate((v) => window.shoot(v), VIEW)
     const url = await page.evaluate(() => document.querySelector('canvas').toDataURL('image/png'))
@@ -70,45 +70,43 @@ async function fitToCanvas(png) {
     .toBuffer()
 }
 
-/** Replaces the picture with one dot per cell; colour is averaged with the cell centre weighted, which keeps fine detail. */
-function toDots(src) {
+/**
+ * Lays an LED grid over the render. Every cell keeps the shaded render beneath
+ * a rounded-square dot; the gaps between dots are darkened (GAP) instead of
+ * being cut out, so highlights, reflections and shadows still read as a 3D
+ * object while the grid gives the dot-matrix look.
+ */
+function toLedGrid(src) {
   const out = Buffer.alloc(W * H * 4)
-  const cols = Math.ceil(W / CELL)
-  const rows = Math.ceil(H / CELL)
   const r = DOT / 2
-  for (let cy = 0; cy < rows; cy++) {
-    for (let cx = 0; cx < cols; cx++) {
-      let sr = 0, sg = 0, sb = 0, sa = 0, n = 0
-      for (let y = cy * CELL; y < Math.min(H, (cy + 1) * CELL); y++) {
-        for (let x = cx * CELL; x < Math.min(W, (cx + 1) * CELL); x++) {
+  for (let cy = 0; cy * CELL < H; cy++) {
+    for (let cx = 0; cx * CELL < W; cx++) {
+      const x0 = cx * CELL, y0 = cy * CELL
+      const x1 = Math.min(W, x0 + CELL), y1 = Math.min(H, y0 + CELL)
+      let sr = 0, sg = 0, sb = 0, sa = 0
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
           const i = (y * W + x) * 4
           const a = src[i + 3] / 255
-          const w = 1 - 0.7 * (Math.max(Math.abs(x - (cx + 0.5) * CELL), Math.abs(y - (cy + 0.5) * CELL)) / (CELL / 2))
-          sr += src[i] * a * w; sg += src[i + 1] * a * w; sb += src[i + 2] * a * w; sa += a * w; n += w
+          sr += src[i] * a; sg += src[i + 1] * a; sb += src[i + 2] * a; sa += a
         }
       }
-      const coverage = sa / n
-      if (coverage < 0.3) continue
-      // premultiplied average -> straight colour, gamma lift, saturation boost
-      const curve = (t) => { const u = t * t * (3 - 2 * t); return t + (u - t) * (CONTRAST - 1) * 2 }
-      const gam = (v) => 255 * curve(Math.pow(Math.min(1, v / sa / 255), GAMMA))
-      const [gr, gg, gb] = [gam(sr), gam(sg), gam(sb)]
-      const lum = 0.2126 * gr + 0.7152 * gg + 0.0722 * gb
-      const sat = (v) => Math.max(0, Math.min(255, lum + (v - lum) * SATURATION))
-      const R = sat(gr), G = sat(gg), B = sat(gb)
-      const ox = cx * CELL + CELL / 2
-      const oy = cy * CELL + CELL / 2
-      const dotA = Math.min(1, 0.55 + coverage * 0.45)
-      for (let y = Math.floor(oy - CELL / 2); y < Math.ceil(oy + CELL / 2); y++) {
-        for (let x = Math.floor(ox - CELL / 2); x < Math.ceil(ox + CELL / 2); x++) {
-          if (x < 0 || y < 0 || x >= W || y >= H) continue
+      if (sa < 0.05) continue
+      const avg = [sr / sa, sg / sa, sb / sa]
+      const ox = x0 + CELL / 2, oy = y0 + CELL / 2
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const i = (y * W + x) * 4
+          if (!src[i + 3]) continue
           const dx = Math.abs(x + 0.5 - ox) / r
           const dy = Math.abs(y + 0.5 - oy) / r
           const d = (dx ** 4 + dy ** 4) ** 0.25 // 1 on the dot edge
           const edge = Math.max(0, Math.min(1, (1 - d) * r + 0.5))
-          if (edge <= 0) continue
-          const o = (y * W + x) * 4
-          out[o] = R; out[o + 1] = G; out[o + 2] = B; out[o + 3] = Math.round(255 * edge * dotA)
+          // pixel colour, pulled a little toward the cell average so each dot reads as one lamp
+          // gaps are darkened, not cut out, so whatever is behind the car (the 28) never shows through the body
+          const lamp = GAP + (1 - GAP) * edge
+          for (let k = 0; k < 3; k++) out[i + k] = (src[i + k] * DETAIL + avg[k] * (1 - DETAIL)) * lamp
+          out[i + 3] = src[i + 3]
         }
       }
     }
@@ -117,7 +115,9 @@ function toDots(src) {
 }
 
 const car = await renderCar()
-const dots = toDots(await fitToCanvas(car))
+const fitted = await fitToCanvas(car)
+if (sourceOut) await sharp(fitted, { raw: { width: W, height: H, channels: 4 } }).png().toFile(sourceOut)
+const dots = toLedGrid(fitted)
 const image = sharp(dots, { raw: { width: W, height: H, channels: 4 } })
 mkdirSync(dirname(OUT), { recursive: true })
 await image.clone().webp({ quality: 82, alphaQuality: 90, effort: 6 }).toFile(OUT)

@@ -10,6 +10,7 @@
  *   dist         camera distance as a multiple of the model's bounding diagonal (default 0.62)
  *   exposure     tone-mapping exposure (default 1)
  *   key          intensity of an extra directional key light (default none)
+ *   rim          intensity of a cool back light that outlines the silhouette (default none)
  *   hide         comma-separated material names to hide (e.g. sponsor decals)
  *   spin         1 to rotate every "wheel-*" node by 0.7 rad about X
  */
@@ -51,6 +52,12 @@ if (keyLight) {
   const sun = new THREE.DirectionalLight(0xffffff, keyLight)
   sun.position.copy(c).add(new THREE.Vector3(-0.6, 1, 0.9).multiplyScalar(r))
   scene.add(sun)
+}
+const rimLight = Number(q.get('rim') || 0)
+if (rimLight) {
+  const rim = new THREE.DirectionalLight(0x8fb4ff, rimLight)
+  rim.position.copy(c).add(new THREE.Vector3(-0.9, 0.5, -1).multiplyScalar(r))
+  scene.add(rim)
 }
 const cam = new THREE.PerspectiveCamera(32, W / H, 0.1, 100)
 window.shoot = (v) => {
