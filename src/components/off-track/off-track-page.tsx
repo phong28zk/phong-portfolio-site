@@ -2,7 +2,6 @@ import { useRef } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useScrollReveal } from '../../lib/use-scroll-reveal'
 import { SectionHeading } from '../site/section-heading'
-import { MarqueeBand } from '../site/marquee-band'
 import { OffTrackHero } from './off-track-hero'
 import { ProfilePit } from './profile-pit'
 import { OpenSource } from './open-source'
@@ -19,9 +18,6 @@ export function OffTrackPage() {
       {/* the single pit-light contrast beat */}
       <ProfilePit />
 
-      <div className="pt-10">
-        <MarqueeBand direction={-1} />
-      </div>
 
       <section className="mx-auto max-w-7xl px-6 py-24 sm:px-10">
         <SectionHeading

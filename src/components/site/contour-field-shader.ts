@@ -14,7 +14,6 @@ export const CONTOUR_FRAGMENT = /* glsl */ `#version 300 es
 precision mediump float;
 uniform vec2 uRes;      // canvas size in pixels
 uniform float uTime;    // seconds, advanced slowly
-uniform float uScroll;  // page scroll in screens, gives the field a little parallax
 uniform vec2 uPointer;  // pointer in canvas pixels (bottom-left origin), or far off-screen
 uniform float uPointerAmount; // 0..1, fades the pointer glow in and out
 uniform vec3 uColor;
@@ -36,10 +35,10 @@ float noise(vec2 p) {
              mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-float fbm(vec2 p) {
+float fbm(vec2 p, int octaves) {
   float v = 0.0;
   float a = 0.5;
-  for (int i = 0; i < 4; i++) {
+  for (int i = 0; i < octaves; i++) {
     v += a * noise(p);
     p = p * 2.02 + vec2(17.1, 9.7);
     a *= 0.5;
@@ -49,21 +48,21 @@ float fbm(vec2 p) {
 
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes.y;           // height-normalised, so the pattern never stretches
-  uv.y += uScroll * 0.35;
   vec2 p = uv * 1.5;
   float t = uTime * 0.035;
 
-  vec2 q = vec2(fbm(p + vec2(0.0, t)), fbm(p + vec2(5.2, 1.3) - t));
-  float h = fbm(p + 2.2 * q + vec2(t * 0.6, -t * 0.4));
+  // The warp field is smooth, so two octaves are enough; only the height map needs the fine detail.
+  vec2 q = vec2(fbm(p + vec2(0.0, t), 2), fbm(p + vec2(5.2, 1.3) - t, 2));
+  float h = fbm(p + 2.2 * q + vec2(t * 0.6, -t * 0.4), 4);
 
   const float LEVELS = 16.0;
   float f = h * LEVELS;
   float w = fwidth(f);
   float d = abs(fract(f - 0.5) - 0.5) / max(w, 1e-4);   // distance to the nearest isoline, in pixels
-  float line = 1.0 - smoothstep(0.35, 1.25, d);
+  float line = 1.0 - smoothstep(0.55, 1.6, d);
 
   float index = step(mod(floor(f + 0.5), 5.0), 0.5);
-  float a = line * mix(1.0, 1.7, index);
+  float a = line * mix(1.0, 1.6, index);
 
   float g = exp(-pow(length(gl_FragCoord.xy - uPointer) / (uRes.y * 0.32), 2.0)) * uPointerAmount;
   float alpha = a * (uBase + uBoost * g);

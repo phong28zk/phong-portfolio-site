@@ -3,7 +3,6 @@ import { Link } from '@tanstack/react-router'
 import { useScrollReveal } from '../../lib/use-scroll-reveal'
 import { OnTrackHero } from './on-track-hero'
 import { SectionHeading } from '../site/section-heading'
-import { MarqueeBand } from '../site/marquee-band'
 import { RaceResults } from './race-results'
 import { Seasons } from './seasons'
 
@@ -23,11 +22,6 @@ export function OnTrackPage() {
         />
         <RaceResults />
       </section>
-
-      <div className="py-4">
-        <MarqueeBand variant="outline" />
-        <MarqueeBand direction={-1} />
-      </div>
 
       <section className="mx-auto max-w-7xl px-6 py-20 sm:px-10">
         <SectionHeading code="Experience" title="Experience" intro="Production roles and the work shipped inside them." />

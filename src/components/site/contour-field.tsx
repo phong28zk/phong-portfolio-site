@@ -6,10 +6,9 @@ import { CONTOUR_FRAGMENT, CONTOUR_VERTEX } from './contour-field-shader'
 // The shader is drawn at a fraction of the screen size and stretched by CSS: hairlines survive the softening, and the
 // cost stays a few percent of a full-resolution pass.
 const RENDER_SCALE = 0.5
-const MAX_FPS = 30
 const GOLD = [0.933, 0.702, 0] // --color-accent
-const LINE_ALPHA = 0.085
-const LINE_ALPHA_NEAR_POINTER = 0.1
+const LINE_ALPHA = 0.2
+const LINE_ALPHA_NEAR_POINTER = 0.36
 /** Seconds of field time at which the still frame (reduced motion) is taken. */
 const STILL_TIME = 40
 
@@ -45,7 +44,6 @@ export function ContourField() {
     const u = {
       res: uniform('uRes'),
       time: uniform('uTime'),
-      scroll: uniform('uScroll'),
       pointer: uniform('uPointer'),
       pointerAmount: uniform('uPointerAmount'),
       color: uniform('uColor'),
@@ -65,7 +63,6 @@ export function ContourField() {
     const draw = () => {
       gl.clear(gl.COLOR_BUFFER_BIT)
       gl.uniform1f(u.time, time)
-      gl.uniform1f(u.scroll, window.scrollY / Math.max(window.innerHeight, 1))
       gl.uniform2f(u.pointer, pointer.x, pointer.y)
       gl.uniform1f(u.pointerAmount, pointerAmount)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
@@ -104,17 +101,15 @@ export function ContourField() {
       window.addEventListener('pointermove', onMove, { passive: true })
       document.documentElement.addEventListener('pointerleave', onLeave)
 
-      let last = 0
-      const frame = 1 / MAX_FPS
-      const tick = (now: number) => {
-        const dt = now - last
-        if (dt < frame) return
-        last = now
+      // One draw per display frame, driven by the shared GSAP ticker; easing is per second, so it does not depend on the refresh rate.
+      const tick = (_now: number, deltaMs: number) => {
         if (document.hidden || document.documentElement.dataset.intro === 'running') return
-        time += Math.min(dt, 0.1)
-        pointer.x += (pointer.targetX - pointer.x) * 0.12
-        pointer.y += (pointer.targetY - pointer.y) * 0.12
-        pointerAmount += ((pointer.inside ? 1 : 0) - pointerAmount) * 0.08
+        const dt = Math.min(deltaMs / 1000, 0.1)
+        time += dt
+        const follow = 1 - Math.exp(-dt * 8)
+        pointer.x += (pointer.targetX - pointer.x) * follow
+        pointer.y += (pointer.targetY - pointer.y) * follow
+        pointerAmount += ((pointer.inside ? 1 : 0) - pointerAmount) * (1 - Math.exp(-dt * 5))
         draw()
       }
       gsap.ticker.add(tick)
