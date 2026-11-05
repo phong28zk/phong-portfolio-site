@@ -22,6 +22,13 @@ const CAR_MODEL = '/models/rb22.glb'
 // while the fronts are still rolling slowly, which is what pushes the car away and burns the tyres.
 const LAUNCH_RPM = 11000
 const LAUNCH_WHEELSPIN = (LAUNCH_RPM * 2 * Math.PI) / 60
+// A wheel is about 4% of the car's on-screen length in radius (0.35 m on a 5.5 m car, the car filling the canvas width),
+// so car speed in px/s divided by that radius is how fast its wheels roll, in rad/s.
+const WHEEL_RADIUS_PER_CAR_WIDTH = 0.041
+const MAX_ROLLING_SPIN = 2500
+// Front wheel speed (rad/s) while the rears rev against the brakes, and once the car hooks up and goes.
+const FRONT_GRIP_REV = 35
+const FRONT_GRIP_LAUNCH = 150
 // The rear axle starts revving at REV_AT, the car sits revving and smoking until LAUNCH_AT, then goes.
 const REV_AT = 0.9
 const LAUNCH_AT = 1.4
@@ -172,8 +179,28 @@ export function RouteTransition() {
       puff.style.backgroundImage = clouds[i % clouds.length]
     })
 
-    // Draws the 3D car every GSAP tick while a transition runs (the context is idle otherwise).
-    const tick = (_time: number, deltaMs: number) => sceneRef.current?.render(Math.min(deltaMs, 50) / 1000)
+    // Front-axle grip: how fast the front wheels turn on top of the car's own rolling speed. It creeps up while the
+    // rears rev against the brakes and hooks up at the launch, so the front wheels join in instead of standing still.
+    const frontGrip = { v: 0 }
+    let lastCar: { x: number; y: number } | null = null
+
+    // Draws the 3D car every GSAP tick while a transition runs (the context is idle otherwise). All four wheels roll at
+    // the car's real on-screen speed (so they turn fast through the dive, wind down as it stops and spin up as it leaves),
+    // the front grip above lifts the fronts, and the rears get their extra wheelspin from `drive.rearSpin`.
+    const tick = (_time: number, deltaMs: number) => {
+      const scene = sceneRef.current
+      if (!scene) return
+      const dt = Math.min(deltaMs, 50) / 1000
+      // The element's real transform (px), whatever units the tweens use.
+      const { e: x, f: y, a, b } = new DOMMatrixReadOnly(getComputedStyle(car).transform)
+      const carScale = Math.hypot(a, b) || 1
+      const width = carCanvasRef.current?.clientWidth || window.innerWidth
+      const speed = lastCar && dt > 0 ? Math.hypot(x - lastCar.x, y - lastCar.y) / dt : 0
+      lastCar = { x, y }
+      const rolling = speed / (WHEEL_RADIUS_PER_CAR_WIDTH * width * carScale)
+      scene.drive.spin = Math.min(Math.max(rolling, frontGrip.v), MAX_ROLLING_SPIN)
+      scene.render(dt)
+    }
     const stopTick = () => gsap.ticker.remove(tick)
 
     const play = () => {
@@ -185,6 +212,8 @@ export function RouteTransition() {
       stopTick()
       const scene = sceneRef.current
       if (scene) gsap.killTweensOf(scene.drive)
+      gsap.killTweensOf(frontGrip)
+      frontGrip.v = 0
       gsap.killTweensOf([panel, number, car, header, knockout, koGroup, solidLogo, ...smoke, ...smokeExit, ...tyreSmoke])
       // Banner geometry from real px: a hull box this wide, centred, plus the
       // scale that grows it past the screen corners (+margin) for a 100% clear.
@@ -244,15 +273,16 @@ export function RouteTransition() {
           },
         })
         .add(() => {
+          lastCar = null
           if (scene) gsap.ticker.add(tick)
         })
         .set(panel, { autoAlpha: 1, yPercent: 100 })
         .set(header, { autoAlpha: 0, y: -16 })
         .set(number, { autoAlpha: 0, yPercent: 90, scale: 0.92 })
         .set(car, { autoAlpha: 0, x: '90vw', y: '-35vh', scale: 0.85, rotation: 0 })
-        // the car arrives rolling, yawed toward the box
+        // the car arrives yawed toward the box; its wheels roll at whatever speed it is actually moving
         .add(() => {
-          if (scene) Object.assign(scene.drive, { spin: 96, rearSpin: 0, yaw: 0.18 })
+          if (scene) Object.assign(scene.drive, { spin: 0, rearSpin: 0, yaw: 0.18 })
         })
         .set([...smoke, ...smokeExit, ...tyreSmoke], { autoAlpha: 0, scale: 0.4 })
         .to(panel, { yPercent: 0, duration: 0.4, ease: 'expo.out' })
@@ -265,10 +295,8 @@ export function RouteTransition() {
         .to(car, { autoAlpha: 1, x: '0vw', y: '8vh', scale: 1, duration: 0.6, ease: 'power3.out' }, 0.2)
         // the car drives in along its own axis: down-left at the slope of its wheelbase on screen
 
-        // wheels slow to a stop as the car settles into the box, the body swings square
+        // the body swings square as the car settles into the box (the wheels wind down with its speed)
         .to(scene?.drive ?? {}, { yaw: 0, duration: 0.6, ease: 'power3.out' }, 0.2)
-        // the wheels keep turning fast through the dive and only wind down as the car settles
-        .to(scene?.drive ?? {}, { spin: 0, duration: 0.95, ease: 'power2.out' }, 0.2)
         // idle exhaust drifts off the rear while parked
         .to(smoke, { autoAlpha: 0.4, scale: 1, duration: 0.5, ease: 'power2.out', stagger: 0.06 }, 0.5)
         // the stop — a small jack settle while the clock runs
@@ -276,13 +304,16 @@ export function RouteTransition() {
         // the rear axle revs against the brakes: wheelspin builds (hidden behind a blur disc once it is too fast to see)
         // while tyre smoke boils off the rear contact patches and is left hanging there as the car launches away
         .to(scene?.drive ?? {}, { rearSpin: LAUNCH_WHEELSPIN, duration: 0.3, ease: 'power2.in' }, REV_AT)
+        // the fronts strain along with the rears while the car is held, then hook up at the launch
+        .to(frontGrip, { v: FRONT_GRIP_REV, duration: LAUNCH_AT - REV_AT, ease: 'power1.in' }, REV_AT)
+        .to(frontGrip, { v: FRONT_GRIP_LAUNCH, duration: 0.25, ease: 'power2.in' }, LAUNCH_AT)
         .add(buildTyreSmoke(), 0)
         // launch out — explosive F1 launch nose-first along the car's own axis (down-left).
         // expo.in slams acceleration hard and the car grows as the nose comes toward the
         // camera, clearing the screen before it fades. The canvas is never filtered.
         .to(car, { x: '-98vw', y: '58vh', scale: 1.2, autoAlpha: 0, duration: 0.4, ease: 'expo.in' }, LAUNCH_AT)
-        // wheels spin up and the body slews as it launches
-        .to(scene?.drive ?? {}, { spin: 180, yaw: -0.12, duration: 0.4, ease: 'expo.in' }, LAUNCH_AT)
+        // the body slews as it launches (the wheels spin up with the car's speed)
+        .to(scene?.drive ?? {}, { yaw: -0.12, duration: 0.4, ease: 'expo.in' }, LAUNCH_AT)
         .to(number, { autoAlpha: 0, yPercent: -30, duration: 0.4, ease: 'power2.in' }, LAUNCH_AT + 0.07)
         .to(smoke, { autoAlpha: 0.55, scale: 1.7, duration: 0.5, ease: 'power1.out' }, LAUNCH_AT)
         .to(smokeExit, { autoAlpha: 0.75, scale: 1.3, duration: 0.5, ease: 'power2.out', stagger: 0.08 }, LAUNCH_AT + 0.05)

@@ -42,6 +42,9 @@ const CARBON_LIFT = 1.7
 /** Multiplier on the tyre albedo. */
 const RUBBER_LIFT = 2.6
 
+/** Lets the browser paint and take input between the heavy set-up steps, so they never stack into one long frame. */
+const yieldToPage = () => new Promise<void>((resolve) => setTimeout(resolve, 16))
+
 /** Handle returned by `createCarScene`; the transition drives `drive` and calls `render` each tick. */
 export interface CarScene {
   /**
@@ -67,7 +70,8 @@ export interface CarScene {
  * over the rear wheels sells the speed that the rotation can no longer show.
  */
 const MAX_WHEEL_STEP = 2.0
-/** Rear wheelspin (rad/s) at which the blur disc is fully opaque. */
+/** Wheel speed (rad/s) at which the smear disc starts to show, and at which it is fully opaque. */
+const BLUR_FROM_SPIN = 50
 const FULL_BLUR_SPIN = 420
 const MAX_BLUR_OPACITY = 0.88
 
@@ -249,10 +253,12 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
   const environment = pmrem.fromScene(studio, 0.03).texture
   scene.environment = environment
   scene.environmentIntensity = 0.85
+  await yieldToPage()
 
   const loader = new GLTFLoader()
   loader.setMeshoptDecoder(MeshoptDecoder)
   const gltf = await loader.loadAsync(modelUrl)
+  await yieldToPage()
 
   // Yaw about the car's own vertical axis: centre the model's footprint on the pivot.
   const pivot = new Group()
@@ -268,6 +274,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
   })
   sharpenTextures(model, renderer.capabilities.getMaxAnisotropy())
   tuneMaterials(model, renderer.capabilities.getMaxAnisotropy())
+  await yieldToPage()
   const points = samplePoints(model)
   let sx = 0, sz = 0
   for (let i = 0; i < points.length; i += 3) { sx += points[i]; sz += points[i + 2] }
@@ -310,10 +317,10 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
 
   const drive = { spin: 0, rearSpin: 0, yaw: 0 }
 
-  // One motion-blur disc per rear wheel, parked just outside the outer sidewall and fading in with wheelspin.
+  // One motion-blur disc per wheel, parked just outside the outer sidewall and fading in with that wheel's own speed.
   const blurTexture = createWheelBlurTexture()
-  const blurDiscs: Mesh[] = []
-  for (const wheel of rearWheels) {
+  const blurDiscs = new Map<Object3D, Mesh>()
+  for (const wheel of wheels) {
     const worldBox = new Box3().setFromObject(wheel)
     const low = wheel.worldToLocal(worldBox.min.clone())
     const high = wheel.worldToLocal(worldBox.max.clone())
@@ -330,7 +337,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
     disc.visible = false
     disc.renderOrder = 2
     wheel.add(disc)
-    blurDiscs.push(disc)
+    blurDiscs.set(wheel, disc)
   }
 
   const resize = () => {
@@ -347,6 +354,24 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
     }
   }
   resize()
+
+  // Compile every shader and upload every texture and the shadow map now, while the page is idle, by drawing one
+  // frame into the hidden canvas. Otherwise all of that lands on the first frame of the first transition.
+  const textures = new Set<Texture>()
+  model.traverse((o) => {
+    const mesh = o as Mesh
+    if (!mesh.isMesh) return
+    for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      for (const value of Object.values(material)) if ((value as Texture | null)?.isTexture) textures.add(value as Texture)
+    }
+  })
+  for (const texture of textures) {
+    renderer.initTexture(texture) // one upload per slice of time instead of all of them inside one frame
+    await yieldToPage()
+  }
+  await renderer.compileAsync(scene, camera)
+  await yieldToPage()
+  renderer.render(scene, camera)
 
   return {
     drive,
@@ -381,9 +406,10 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
       for (const wheel of wheels) {
         const speed = drive.spin + (rearWheels.has(wheel) ? drive.rearSpin : 0)
         wheel.rotation.x += Math.min(speed * dt, MAX_WHEEL_STEP)
-      }
-      const blur = Math.min(1, Math.max(0, (drive.rearSpin - 60) / (FULL_BLUR_SPIN - 60))) * MAX_BLUR_OPACITY
-      for (const disc of blurDiscs) {
+        // Any wheel that turns too fast to read, front or rear, fades into its own smear disc.
+        const blur = Math.min(1, Math.max(0, (speed - BLUR_FROM_SPIN) / (FULL_BLUR_SPIN - BLUR_FROM_SPIN))) * MAX_BLUR_OPACITY
+        const disc = blurDiscs.get(wheel)
+        if (!disc) continue
         disc.visible = blur > 0.01
         ;(disc.material as MeshBasicMaterial).opacity = blur
       }

@@ -59,10 +59,11 @@ void main() {
   float f = h * LEVELS;
   float w = fwidth(f);
   float d = abs(fract(f - 0.5) - 0.5) / max(w, 1e-4);   // distance to the nearest isoline, in pixels
-  float line = 1.0 - smoothstep(0.55, 1.6, d);
+  // Hairline: full strength about half a pixel either side of the isoline, gone by one and a quarter.
+  float line = 1.0 - smoothstep(0.35, 1.25, d);
 
   float index = step(mod(floor(f + 0.5), 5.0), 0.5);
-  float a = line * mix(1.0, 1.6, index);
+  float a = line * mix(1.0, 1.5, index);
 
   float g = exp(-pow(length(gl_FragCoord.xy - uPointer) / (uRes.y * 0.32), 2.0)) * uPointerAmount;
   float alpha = a * (uBase + uBoost * g);

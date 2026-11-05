@@ -3,12 +3,12 @@ import gsap from 'gsap'
 import { useReducedMotion } from '../../lib/use-reduced-motion'
 import { CONTOUR_FRAGMENT, CONTOUR_VERTEX } from './contour-field-shader'
 
-// The shader is drawn at a fraction of the screen size and stretched by CSS: hairlines survive the softening, and the
-// cost stays a few percent of a full-resolution pass.
-const RENDER_SCALE = 0.5
+// The shader is drawn at three quarters of the screen size and stretched by CSS: thin lines stay crisp enough to read,
+// and the cost stays about half of a full-resolution pass.
+const RENDER_SCALE = 0.75
 const GOLD = [0.933, 0.702, 0] // --color-accent
-const LINE_ALPHA = 0.2
-const LINE_ALPHA_NEAR_POINTER = 0.36
+const LINE_ALPHA = 0.3
+const LINE_ALPHA_NEAR_POINTER = 0.5
 /** Seconds of field time at which the still frame (reduced motion) is taken. */
 const STILL_TIME = 40
 
