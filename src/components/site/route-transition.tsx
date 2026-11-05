@@ -31,19 +31,6 @@ const FALLBACK_SMOKE = { points: [{ x: 0.64, y: 0.5 }, { x: 0.72, y: 0.4 }], beh
 const CAR_REST_Y_VH = 8
 const TYRE_PUFFS = 12
 
-// The rendered pit-stop highlight: a 16:9 clip and a 9:16 one for portrait screens. It is buffered during idle time
-// and plays only if it is ready when the user navigates; otherwise the hand-animated timeline below runs instead.
-const PITSTOP_VIDEO = { landscape: '/media/pitstop/pitstop-1080p.mp4', portrait: '/media/pitstop/pitstop-portrait.mp4' }
-const PITSTOP_POSTER = '/media/pitstop/pitstop-poster.webp'
-const pitstopSrc = () => (window.matchMedia('(max-aspect-ratio: 1/1)').matches ? PITSTOP_VIDEO.portrait : PITSTOP_VIDEO.landscape)
-const saveDataOn = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
-const loadPitstopVideo = (video: HTMLVideoElement) => {
-  if (saveDataOn()) return
-  video.poster = PITSTOP_POSTER
-  video.src = pitstopSrc()
-  video.load()
-}
-
 const LOGO_HULL: ReadonlyArray<readonly [number, number]> = [
   [0, 0.2059], [0.0046, 0.1807], [0.0371, 0.0084], [0.0389, 0],
   [0.7071, 0], [0.9805, 0.416], [0.9991, 0.5462], [0.9296, 0.9244],
@@ -93,8 +80,6 @@ export function RouteTransition() {
   // Holds the in-flight timeline so a rapid re-navigation can kill it before
   // starting a new one — guarantees no layer ever gets stranded visible.
   const tlRef = useRef<gsap.core.Timeline | null>(null)
-  // The rendered pit-stop clip (public/media/pitstop, made by scripts/pitstop/render-pitstop.mjs).
-  const videoRef = useRef<HTMLVideoElement>(null)
 
   // Actual viewport pixel dimensions drive the SVG viewBox so 1 user-unit = 1 px.
   // This eliminates `preserveAspectRatio="slice"` distortion on narrow portrait
@@ -124,7 +109,6 @@ export function RouteTransition() {
       const img = new Image()
       img.src = CAR_SRC
       img.decode().catch(() => {})
-      if (videoRef.current) loadPitstopVideo(videoRef.current)
       const canvas = carCanvasRef.current
       if (!canvas) return
       import('./rb22-transition-scene')
@@ -174,7 +158,6 @@ export function RouteTransition() {
     const knockout = knockoutRef.current
     const koGroup = koGroupRef.current
     const solidLogo = solidLogoRef.current
-    const video = videoRef.current
     if (!panel || !number || !car || !knockout || !koGroup || !solidLogo) return
 
     const q = gsap.utils.selector(panel)
@@ -193,17 +176,6 @@ export function RouteTransition() {
     const tick = (_time: number, deltaMs: number) => sceneRef.current?.render(Math.min(deltaMs, 50) / 1000)
     const stopTick = () => gsap.ticker.remove(tick)
 
-    // Banner geometry from real px: a hull box this wide, centred, plus the
-    // scale that grows it past the screen corners (+margin) for a 100% clear.
-    const bannerGeometry = () => {
-      const bannerH = Math.min(window.innerWidth * 0.6, 760) * LOGO_ASPECT
-      return {
-        cx: window.innerWidth / 2,
-        cy: window.innerHeight / 2,
-        swallowScale: (Math.hypot(window.innerWidth, window.innerHeight) / bannerH) * 1.6,
-      }
-    }
-
     const play = () => {
       // Kill any in-flight timeline + tweens, then hard-reset BOTH the panel
       // and the knockout layer to fully hidden BEFORE building the new run. A
@@ -213,8 +185,13 @@ export function RouteTransition() {
       stopTick()
       const scene = sceneRef.current
       if (scene) gsap.killTweensOf(scene.drive)
-      gsap.killTweensOf([panel, number, car, header, knockout, koGroup, solidLogo, ...(video ? [video] : []), ...smoke, ...smokeExit, ...tyreSmoke])
-      const { cx, cy } = bannerGeometry()
+      gsap.killTweensOf([panel, number, car, header, knockout, koGroup, solidLogo, ...smoke, ...smokeExit, ...tyreSmoke])
+      // Banner geometry from real px: a hull box this wide, centred, plus the
+      // scale that grows it past the screen corners (+margin) for a 100% clear.
+      const cx = window.innerWidth / 2
+      const cy = window.innerHeight / 2
+      const bannerH = Math.min(window.innerWidth * 0.6, 760) * LOGO_ASPECT
+      const swallowScale = (Math.hypot(window.innerWidth, window.innerHeight) / bannerH) * 1.6
       gsap.set(panel, { autoAlpha: 0, yPercent: 100 })
       gsap.set(knockout, { autoAlpha: 0, scale: 1 })
       gsap.set(koGroup, { scale: 0, svgOrigin: `${cx} ${cy}` })
@@ -258,34 +235,14 @@ export function RouteTransition() {
         return smokeTl
       }
 
-      // The video runs only when it is already buffered, for the current orientation, and the user has not asked
-      // to save data; anything else plays the hand-animated version. Navigation itself never waits for the video.
-      let videoRun: HTMLVideoElement | null = null
-      if (video) {
-        video.pause()
-        gsap.set(video, { autoAlpha: 0 })
-        // video.src is only set once the idle warm-up has started the download (never during saveData)
-        if (video.getAttribute('src')) {
-          if (!video.src.endsWith(pitstopSrc())) loadPitstopVideo(video) // orientation changed: ready for next time
-          else if (video.readyState >= 3 && Number.isFinite(video.duration)) videoRun = video
-        }
-      }
-
-      const tl = gsap.timeline({
+      tlRef.current = gsap
         // If interrupted, force EVERY full-screen layer hidden so none linger.
-        onInterrupt: () => {
-          gsap.set([panel, knockout, solidLogo, ...tyreSmoke], { autoAlpha: 0 })
-          if (video) { video.pause(); gsap.set(video, { autoAlpha: 0 }) }
-          stopTick()
-        },
-      })
-      tlRef.current = tl
-      if (videoRun) {
-        buildVideoRun(tl, videoRun)
-        addSignOff(tl, videoRun.duration - 0.53, videoRun)
-        return
-      }
-      tl
+        .timeline({
+          onInterrupt: () => {
+            gsap.set([panel, knockout, solidLogo, ...tyreSmoke], { autoAlpha: 0 })
+            stopTick()
+          },
+        })
         .add(() => {
           if (scene) gsap.ticker.add(tick)
         })
@@ -329,49 +286,43 @@ export function RouteTransition() {
         .to(number, { autoAlpha: 0, yPercent: -30, duration: 0.4, ease: 'power2.in' }, LAUNCH_AT + 0.07)
         .to(smoke, { autoAlpha: 0.55, scale: 1.7, duration: 0.5, ease: 'power1.out' }, LAUNCH_AT)
         .to(smokeExit, { autoAlpha: 0.75, scale: 1.3, duration: 0.5, ease: 'power2.out', stagger: 0.08 }, LAUNCH_AT + 0.05)
+        // car has cleared. The brand sign-off lands — the accent panel
+        // pops in with the real black TNP28 on top (the "solid" beat).
         .to(header, { autoAlpha: 0, y: -10, duration: 0.22, ease: 'power2.in' }, LAUNCH_AT + 0.45)
+        .fromTo(
+          knockout,
+          { autoAlpha: 0, scale: 0.9 },
+          { autoAlpha: 1, scale: 1, duration: 0.46, ease: 'expo.out' },
+          LAUNCH_AT + 0.53,
+        )
+        .fromTo(
+          solidLogo,
+          { autoAlpha: 0 },
+          { autoAlpha: 1, duration: 0.2, ease: 'power2.out' },
+          LAUNCH_AT + 0.59,
+        )
         .to([...smoke, ...smokeExit], { autoAlpha: 0, scale: 2, duration: 0.5, ease: 'power1.out' }, LAUNCH_AT + 0.55)
-      addSignOff(tl, LAUNCH_AT, null)
-    }
-
-    // The highlight video: the panel slides in with the clip already rolling and the sign-off lands on the clip's
-    // last frame, a hard cut to the TNP28 banner. The DOM layers of the hand-animated version stay hidden.
-    const buildVideoRun = (tl: gsap.core.Timeline, video: HTMLVideoElement) => {
-      tl.set(panel, { autoAlpha: 1, yPercent: 100 })
-        .set([header, number, car, ...smoke, ...smokeExit, ...tyreSmoke], { autoAlpha: 0 })
-        .set(video, { autoAlpha: 1 })
-        .add(() => {
-          video.currentTime = 0
-          video.play().catch(() => gsap.set(video, { autoAlpha: 0 }))
-        })
-        .to(panel, { yPercent: 0, duration: 0.3, ease: 'expo.out' }, 0)
-    }
-
-    // The brand sign-off lands at `at` + 0.53s — the accent panel pops in with the real black TNP28 on top (the
-    // "solid" beat), the logo then hides so its strokes become transparent windows, and the convex banner swallows the screen.
-    const addSignOff = (tl: gsap.core.Timeline, at: number, video: HTMLVideoElement | null) => {
-      const { cx, cy, swallowScale } = bannerGeometry()
-      tl.fromTo(knockout, { autoAlpha: 0, scale: 0.9 }, { autoAlpha: 1, scale: 1, duration: 0.46, ease: 'expo.out' }, at + 0.53)
-        .fromTo(solidLogo, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.2, ease: 'power2.out' }, at + 0.59)
         // hide the solid logo → the mask's TNP28 strokes become transparent
         // windows (the new page peeks through the mark).
-        .to(solidLogo, { autoAlpha: 0, duration: 0.12, ease: 'power1.out' }, at + 1.25)
-        .to(panel, { autoAlpha: 0, duration: 0.32, ease: 'power2.inOut' }, at + 1.27)
+        .to(solidLogo, { autoAlpha: 0, duration: 0.12, ease: 'power1.out' }, LAUNCH_AT + 1.25)
+        .to(panel, { autoAlpha: 0, duration: 0.32, ease: 'power2.inOut' }, LAUNCH_AT + 1.27)
         // SWALLOW: the convex banner hull grows from the viewport centre. Being
         // convex with the origin inside it, it clears 100% — no gold bays like
         // the letterforms / raw logo strokes leave.
-        .to(koGroup, { scale: swallowScale, svgOrigin: `${cx} ${cy}`, duration: 0.72, ease: 'power2.inOut' }, at + 1.47)
+        .to(koGroup, {
+          scale: swallowScale,
+          svgOrigin: `${cx} ${cy}`,
+          duration: 0.72,
+          ease: 'power2.inOut',
+        }, LAUNCH_AT + 1.47)
         // banner has swallowed the screen — page already fully shown; a short
         // fade clears the now-invisible surface cleanly.
-        .to(knockout, { autoAlpha: 0, duration: 0.18, ease: 'power1.out' }, at + 2.17)
+        .to(knockout, { autoAlpha: 0, duration: 0.18, ease: 'power1.out' }, LAUNCH_AT + 2.17)
         // final guaranteed-hidden state for every full-screen layer + reset the
         // banner to collapsed so the next navigation starts clean.
         .set([panel, knockout, solidLogo], { autoAlpha: 0 })
         .set(knockout, { scale: 1 })
         .set(koGroup, { scale: 0 })
-        .add(() => {
-          if (video) { video.pause(); gsap.set(video, { autoAlpha: 0 }) }
-        })
         .add(stopTick)
     }
 
@@ -492,19 +443,6 @@ export function RouteTransition() {
           />
         </div>
       </div>
-
-      {/* pit-stop highlight clip — fills the panel above every DOM layer; src is set during idle time */}
-      <video
-        ref={videoRef}
-        aria-hidden
-        muted
-        playsInline
-        preload="none"
-        disablePictureInPicture
-        disableRemotePlayback
-        className="absolute inset-0 h-full w-full object-cover"
-        style={{ zIndex: 6, opacity: 0, visibility: 'hidden' }}
-      />
 
       {/* brand sign-off */}
       <span className="absolute bottom-10 left-1/2 -translate-x-1/2 font-mono text-[0.7rem] uppercase tracking-[0.5em] text-silver" style={{ zIndex: 4 }}>
