@@ -147,6 +147,45 @@ export function frameAt(t: number): ShotFrame {
   return { shot, position, lookAt, fov, roll, blur }
 }
 
+// --- sound ---
+
+/**
+ * What the two engines sound like at (real, not stuttered) time t, following the edit: they climb through the shot, drop
+ * to a deep growl in the slow motion, and the last shot is a fly-by with the pitch falling away as they pass the camera.
+ * Plain numbers, so the intro's sound can play it without knowing anything about the scene.
+ */
+export function soundAt(t: number): { pitch: number; level: number; pan: number } {
+  const shot = shotIndex(t)
+  const local = t - CUTS[shot]
+  const length = (CUTS[shot + 1] ?? BATTLE_SECONDS) - CUTS[shot]
+  const u = MathUtils.clamp(local / length, 0, 1)
+  // The speed ramp is the pitch ramp: slow motion drags the engines down, the rush after it pulls them up.
+  const rate = (carTime(t + 0.02) - carTime(t - 0.02)) / 0.04
+  let pitch = (300 + 170 * smooth(t, 0, BATTLE_SECONDS)) * (0.55 + 0.45 * rate)
+  let level: number
+  let pan = 0
+  if (shot === 0) {
+    // head-on, far off and coming: Doppler raises the pitch, the level swells
+    pitch *= 1.15
+    level = MathUtils.lerp(0.25, 0.75, u * u)
+    pan = 0.2
+  } else if (shot === 1) {
+    level = 1
+  } else if (shot === 2) {
+    level = 0.8
+  } else {
+    // the camera stands still and the pair go past it at the middle of the shot
+    const passing = smooth(u, 0.35, 0.65)
+    pitch *= MathUtils.lerp(1.18, 0.8, passing)
+    level = MathUtils.lerp(0.6, 1, smooth(u, 0, 0.45)) * (1 - 0.75 * smooth(u, 0.5, 1))
+    pan = MathUtils.lerp(-0.3, 0.9, passing)
+  }
+  // a dip right after each cut, so the cuts are heard, and the engines are gone with the picture
+  for (const cut of CUTS) if (cut > 0 && t >= cut) level *= 1 - 0.6 * Math.exp(-(t - cut) * 28)
+  level *= 1 - smooth(t, BATTLE_SECONDS - 0.3, BATTLE_SECONDS)
+  return { pitch, level: MathUtils.clamp(level, 0, 1), pan }
+}
+
 // --- the glitch layer ---
 
 export interface GlitchFrame {

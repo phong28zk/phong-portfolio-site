@@ -1,6 +1,7 @@
 import gsap from 'gsap'
 import type { BattleScene } from './straight-battle-scene'
 import { createEngineSound } from './intro-engine-sound'
+import type { EngineSound } from './intro-engine-sound'
 
 // After the lights go out the screen shows a night-time TV shot of two cars through a corner (corner-battle-scene.ts).
 // If WebGL is unavailable, the models are slow to arrive or the visitor asked to save data, the baked LED-grid render of
@@ -44,6 +45,8 @@ export function IntroCarLayer() {
 }
 
 export interface IntroCarPass {
+  /** The intro's sound: the start-light clacks and the engines. The pass owns it and releases it in `dispose`. */
+  sound: EngineSound
   /** Settles once the 3D shot is ready (or has failed to load); never rejects. */
   ready: Promise<void>
   /** Adds the pass (picture and engine sound) to `tl` at time `at`, and returns how long it lasts, in seconds. */
@@ -88,6 +91,7 @@ export function createIntroCarPass(root: HTMLElement): IntroCarPass {
         .catch(() => {})
 
   return {
+    sound,
     ready,
     addTo(tl, at) {
       if (scene) {
@@ -97,7 +101,7 @@ export function createIntroCarPass(root: HTMLElement): IntroCarPass {
             if (disposed) return
             shot.render(0)
             gsap.ticker.add(tick)
-            sound.pass(battleSeconds)
+            sound.battle(battleSeconds, shot.soundAt)
           }, at)
           .to(stage, { opacity: 1, duration: 0.3, ease: 'power1.out' }, at)
           .to(shot.drive, { progress: 1, duration: battleSeconds, ease: 'none' }, at)

@@ -4,6 +4,7 @@ import { useRouter } from '@tanstack/react-router'
 import { driver } from '../../content/driver'
 import type { CarScene } from './rb22-transition-scene'
 import { INTRO_END_EVENT } from './race-start-intro'
+import { createPitEngineSound } from './pit-engine-sound'
 import { makeTyreSmokePuff } from './smoke-cloud-texture'
 import { LAUNCH_AT, REV_AT, SWAP_AT, SWAP_LEN, getPitStopSettings, pickCompound, registerPitStop } from './pit-stop-controller'
 import { TYRE_COMPOUND_INFO } from './tyre-compound'
@@ -211,6 +212,8 @@ export function RouteTransition() {
       scene.render(dt)
     }
     const stopTick = () => gsap.ticker.remove(tick)
+    // The RB22's engine, laid out on the same clock as the timeline below (it does not follow a pause or a scrub).
+    const pitSound = createPitEngineSound()
 
     const play = () => {
       // Kill any in-flight timeline + tweens, then hard-reset BOTH the panel
@@ -390,6 +393,7 @@ export function RouteTransition() {
         .set(koGroup, { scale: 0 })
         .add(stopTick)
       tlRef.current.timeScale(getPitStopSettings().timeScale)
+      pitSound.play(getPitStopSettings().timeScale)
     }
 
     const unsubscribe = router.subscribe('onBeforeNavigate', () => play())
@@ -398,6 +402,7 @@ export function RouteTransition() {
       replay: () => play(),
       setPaused: (paused) => {
         tlRef.current?.paused(paused)
+        if (paused) pitSound.stop()
       },
       seek: (time) => {
         const tl = tlRef.current
@@ -407,11 +412,13 @@ export function RouteTransition() {
           gsap.ticker.remove(tick)
           gsap.ticker.add(tick)
         }
+        pitSound.stop()
         tl.pause().time(Math.min(Math.max(time, 0), tl.duration()))
       },
       stop: () => {
         const tl = tlRef.current
         if (!tl) return
+        pitSound.stop()
         tl.pause().progress(1)
         stopTick()
       },
@@ -435,6 +442,7 @@ export function RouteTransition() {
       unsubscribe()
       unregister()
       stopTick()
+      pitSound.stop()
     }
   }, [router])
 

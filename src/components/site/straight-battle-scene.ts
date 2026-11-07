@@ -22,7 +22,7 @@ import {
 import type { Material, Object3D, Texture } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { BATTLE_SECONDS, CAR_SPEED, carPoses, carTime, frameAt, glitchAt, stutterTime } from './battle-shot-director'
+import { BATTLE_SECONDS, CAR_SPEED, carPoses, carTime, frameAt, glitchAt, soundAt, stutterTime } from './battle-shot-director'
 import { CLEAN_LAYER, createBattlePost } from './battle-post-processing'
 import { bottomingAt, createSparks } from './battle-sparks'
 import { buildTrackWorld } from './battle-track-world'
@@ -67,6 +67,8 @@ export interface BattleScene {
   /** Draws the frame for the current progress; `dt` (seconds) spins the wheels. */
   render(dt: number): void
   resize(): void
+  /** What the engines do at time t (seconds) of the shot; see soundAt in the director. */
+  soundAt: typeof soundAt
   dispose(): void
 }
 
@@ -233,6 +235,7 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
   return {
     drive,
     resize,
+    soundAt,
     render(dt) {
       // Forward rolling: the top of the wheel moves toward +Z, the way the car faces. What is drawn is capped so a fast
       // wheel never strobes backwards.

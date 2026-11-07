@@ -4,6 +4,8 @@ import { CAR_WAIT_MS, createIntroCarPass, IntroCarLayer } from './intro-car-pass
 import type { IntroCarPass } from './intro-car-pass'
 
 const COLUMNS = [0, 1, 2, 3, 4]
+/** Seconds between one column of start lights coming on and the next. */
+const LIGHT_STEP = 0.75
 const ROWS = [0, 1]
 
 // LED-mesh dot texture for the lamp faces (the F1 light-panel look).
@@ -39,9 +41,9 @@ function markIntroPlayed() {
 /**
  * Cinematic F1 race-start intro, shown once per session on first load. Five
  * black light pods (two LED lamps each) illuminate red one column at a time at
- * a deliberate ~0.5s cadence, hold, then all go out together — the
+ * a deliberate 0.75s cadence, hold, then all go out together — the
  * "it's lights out and away we go" moment. The screen drops dark, the live RB22
- * (with a synthesised engine pass) crosses it at speed without stopping, and the
+ * (with its engine sound) crosses it at speed without stopping, and the
  * curtain then lifts to reveal the site. The 3D car loads while the lights run.
  * Skippable by click. No-op under reduced motion / replay.
  */
@@ -105,9 +107,10 @@ export function RaceStartIntro() {
       },
     })
     tl.to(gantry, { autoAlpha: 1, y: 0, duration: 0.55, ease: 'power2.out' }, 0)
-    // lights come on, one column every ~0.5s — deliberate, not rushed
+    // lights come on, one column every 0.75s — slow and deliberate — each with its beep
     COLUMNS.forEach((c) => {
-      tl.to(q(`[data-col="${c}"]`), { autoAlpha: 1, duration: 0.2, ease: 'power2.out' }, 0.7 + c * 0.5)
+      tl.to(q(`[data-col="${c}"]`), { autoAlpha: 1, duration: 0.2, ease: 'power2.out' }, 0.7 + c * LIGHT_STEP)
+        .add(() => carPass.sound.light(), 0.7 + c * LIGHT_STEP)
     })
     // hold the tension, then LIGHTS OUT — all out, the line appears, launch away
     tl.addLabel('out', '+=0.95')
