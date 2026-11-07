@@ -65,14 +65,18 @@ export interface CarScene {
 }
 
 /**
- * A wheel spinning at 11,000 rpm turns about three times per frame, which strobes into a slow or reversed spin.
- * Each frame the wheels turn at most this far (about a third of a turn, always forward), and a motion-blur disc
- * over the rear wheels sells the speed that the rotation can no longer show.
+ * A wheel spinning at 11,000 rpm turns about three times per frame, which strobes into a slow or reversed spin, and
+ * even a third of a turn per frame makes the sidewall lettering and the hub jump around so the tyre looks loose on its
+ * axle. Each frame the wheels turn at most this far (about 40 degrees, always forward, so the tyre keeps reading as a
+ * steadily turning round wheel), and a motion-blur disc over every wheel sells the speed that the rotation can no
+ * longer show.
  */
-const MAX_WHEEL_STEP = 2.0
+const MAX_WHEEL_STEP = 0.7
+/** How fast a wheel's speed eases toward the commanded one, per second (time constant about 70 ms). */
+const WHEEL_RESPONSE = 14
 /** Wheel speed (rad/s) at which the smear disc starts to show, and at which it is fully opaque. */
-const BLUR_FROM_SPIN = 50
-const FULL_BLUR_SPIN = 420
+const BLUR_FROM_SPIN = 30
+const FULL_BLUR_SPIN = 220
 const MAX_BLUR_OPACITY = 0.88
 
 /** Radial smear that stands in for a wheel too fast to see: dark tyre ring, lighter rim ring, dark hub. */
@@ -316,8 +320,13 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
   const rearWheels = new Set(wheels.filter((w) => (wheelZ.get(w) ?? 0) < middleZ))
 
   const drive = { spin: 0, rearSpin: 0, yaw: 0 }
+  /** Each wheel's current speed in rad/s: it follows the commanded speed with some inertia. */
+  const wheelSpeed = new Map<Object3D, number>()
 
-  // One motion-blur disc per wheel, parked just outside the outer sidewall and fading in with that wheel's own speed.
+  // One motion-blur disc per wheel, laid on the sidewall that faces the camera (for the wheels on the far side of the car
+  // that is the inner face; on the outer face it would sit behind the tyre and peek out beside it like a second, loose
+  // wheel) and fading in with that wheel's own speed. Its centre is the wheel's axle and its radius the tyre's, so it
+  // stays concentric with the tyre.
   const blurTexture = createWheelBlurTexture()
   const blurDiscs = new Map<Object3D, Mesh>()
   for (const wheel of wheels) {
@@ -325,15 +334,15 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
     const low = wheel.worldToLocal(worldBox.min.clone())
     const high = wheel.worldToLocal(worldBox.max.clone())
     const radius = Math.max(Math.abs(high.y - low.y), Math.abs(high.z - low.z)) / 2
-    // wheel-xp-* sits on the +X side of the car, wheel-xn-* on the -X side: the outer face points away from the centre line
-    const side = wheel.name.includes('-xn-') ? -1 : 1
-    const outerX = side * (Math.abs(high.x - low.x) / 2 + radius * 0.01)
+    const towardCamera = wheel.worldToLocal(camera.position.clone()).x
+    const side = towardCamera < 0 ? -1 : 1
+    const faceX = side * (Math.abs(high.x - low.x) / 2 + radius * 0.01)
     const disc = new Mesh(
       new CircleGeometry(radius, 64),
       new MeshBasicMaterial({ map: blurTexture, transparent: true, opacity: 0, depthWrite: false, side: DoubleSide, toneMapped: false }),
     )
     disc.rotation.y = Math.PI / 2
-    disc.position.set((high.x + low.x) / 2 + outerX, (high.y + low.y) / 2, (high.z + low.z) / 2)
+    disc.position.set((high.x + low.x) / 2 + faceX, (high.y + low.y) / 2, (high.z + low.z) / 2)
     disc.visible = false
     disc.renderOrder = 2
     wheel.add(disc)
@@ -403,8 +412,14 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
     },
     render(dt) {
       // Forward rolling: the wheel top moves toward +Z, the way the car faces. Capped so fast spin never strobes backwards.
+      // A wheel has inertia: its speed eases toward the commanded one instead of jumping to it, so a car that
+      // appears at 5,000 px/s or a burnout that starts mid-frame spins the tyre up smoothly, and per-frame noise in
+      // the commanded speed never reaches the tyre.
+      const response = 1 - Math.exp(-dt * WHEEL_RESPONSE)
       for (const wheel of wheels) {
-        const speed = drive.spin + (rearWheels.has(wheel) ? drive.rearSpin : 0)
+        const target = drive.spin + (rearWheels.has(wheel) ? drive.rearSpin : 0)
+        const speed = (wheelSpeed.get(wheel) ?? 0) + (target - (wheelSpeed.get(wheel) ?? 0)) * response
+        wheelSpeed.set(wheel, speed)
         wheel.rotation.x += Math.min(speed * dt, MAX_WHEEL_STEP)
         // Any wheel that turns too fast to read, front or rear, fades into its own smear disc.
         const blur = Math.min(1, Math.max(0, (speed - BLUR_FROM_SPIN) / (FULL_BLUR_SPIN - BLUR_FROM_SPIN))) * MAX_BLUR_OPACITY
