@@ -4,7 +4,10 @@ import { useRouter } from '@tanstack/react-router'
 import { driver } from '../../content/driver'
 import type { CarScene } from './rb22-transition-scene'
 import { INTRO_END_EVENT } from './race-start-intro'
-import { makeSmokeCloud } from './smoke-cloud-texture'
+import { makeTyreSmokePuff } from './smoke-cloud-texture'
+import { LAUNCH_AT, REV_AT, SWAP_AT, SWAP_LEN, getPitStopSettings, pickCompound, registerPitStop } from './pit-stop-controller'
+import { TYRE_COMPOUND_INFO } from './tyre-compound'
+import { refreshWeather } from './tyre-weather'
 
 // Convex hull of the TNP28 logo alpha, normalised to its 1079×238 box (0..1).
 // A convex polygon is the one shape that, scaled from an interior point, clears
@@ -29,14 +32,11 @@ const MAX_ROLLING_SPIN = 2500
 // Front wheel speed (rad/s) while the rears rev against the brakes, and once the car hooks up and goes.
 const FRONT_GRIP_REV = 35
 const FRONT_GRIP_LAUNCH = 150
-// The rear axle starts revving at REV_AT, the car sits revving and smoking until LAUNCH_AT, then goes.
-const REV_AT = 0.9
-const LAUNCH_AT = 1.4
 // Where the rear contact patches sit in the canvas (fractions) if the 3D scene is not loaded; "behind" points up-right.
 const FALLBACK_SMOKE = { points: [{ x: 0.64, y: 0.5 }, { x: 0.72, y: 0.4 }], behind: { x: 0.7, y: -0.5 } }
 // The parked car's centre sits this far below the viewport centre (vh), matching the dive tween.
 const CAR_REST_Y_VH = 8
-const TYRE_PUFFS = 12
+const TYRE_PUFFS = 30
 
 const LOGO_HULL: ReadonlyArray<readonly [number, number]> = [
   [0, 0.2059], [0.0046, 0.1807], [0.0371, 0.0084], [0.0389, 0],
@@ -50,7 +50,9 @@ const LOGO_HULL: ReadonlyArray<readonly [number, number]> = [
  *   - a `PIT STOP` header + live stopwatch counts up to a 2.0–2.5s stop time,
  *   - the No.28 (gold) rises from below on a back layer,
  *   - the cut-out car dives into the box (top-right) sitting a touch low so
- *     the 28 reads, holds for the stop, then launches out nose-first to
+ *     the 28 reads, is jacked up while the four worn Soft tyres come off and
+ *     fresh Soft or Hard ones go on (3D car only; see `pit-stop-controller.ts` for
+ *     the timing and `/pit-lab` to preview it), then launches out nose-first to
  *     bottom-left while accent smoke billows from its rear (upper-right),
  *   - the brand sign-off then lands: a accent panel with the TNP28 logo. It pops
  *     in with the real black logo on top for a short solid beat; that layer then
@@ -113,6 +115,7 @@ export function RouteTransition() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     let cancelled = false
     const warm = () => {
+      void refreshWeather() // so the first pit stop already knows whether to fit slicks or rain tyres
       const img = new Image()
       img.src = CAR_SRC
       img.decode().catch(() => {})
@@ -173,10 +176,14 @@ export function RouteTransition() {
     const tyreSmoke = q('[data-tyre-smoke]')
     const header = q('[data-header]')[0]
     const timer = q('[data-timer]')[0]
-    // Three different clouds, shared out among the puffs.
-    const clouds = [makeSmokeCloud(), makeSmokeCloud(), makeSmokeCloud()].map((url) => `url(${url})`)
+    const chip = q('[data-compound]')[0]
+    const chipTo = q('[data-compound-to]')[0]
+    // The compound the tyres being fitted in the current run have (null before any run).
+    let runCompound: keyof typeof TYRE_COMPOUND_INFO | null = null
+    // A handful of different wisps, shared out among the puffs.
+    const wisps = Array.from({ length: 5 }, () => `url(${makeTyreSmokePuff()})`)
     tyreSmoke.forEach((puff, i) => {
-      puff.style.backgroundImage = clouds[i % clouds.length]
+      puff.style.backgroundImage = wisps[i % wisps.length]
     })
 
     // Front-axle grip: how fast the front wheels turn on top of the car's own rolling speed. It creeps up while the
@@ -190,7 +197,9 @@ export function RouteTransition() {
     const tick = (_time: number, deltaMs: number) => {
       const scene = sceneRef.current
       if (!scene) return
-      const dt = Math.min(deltaMs, 50) / 1000
+      // Timeline time, not wall-clock time: paused or in slow motion (the preview page does both) the wheels follow.
+      const tl = tlRef.current
+      const dt = (Math.min(deltaMs, 50) / 1000) * (tl && !tl.paused() ? tl.timeScale() : 0)
       // The element's real transform (px), whatever units the tweens use.
       const { e: x, f: y, a, b } = new DOMMatrixReadOnly(getComputedStyle(car).transform)
       const carScale = Math.hypot(a, b) || 1
@@ -214,7 +223,17 @@ export function RouteTransition() {
       if (scene) gsap.killTweensOf(scene.drive)
       gsap.killTweensOf(frontGrip)
       frontGrip.v = 0
-      gsap.killTweensOf([panel, number, car, header, knockout, koGroup, solidLogo, ...smoke, ...smokeExit, ...tyreSmoke])
+      gsap.killTweensOf([panel, number, car, header, chip, knockout, koGroup, solidLogo, ...smoke, ...smokeExit, ...tyreSmoke])
+      // Tyres for this stop: the worn Softs on the car come off, fresh ones of this compound go on.
+      runCompound = pickCompound()
+      if (scene) {
+        scene.prepareTyres(runCompound)
+        scene.drive.swap = 0
+      }
+      if (chipTo) {
+        chipTo.textContent = TYRE_COMPOUND_INFO[runCompound].label
+        chipTo.style.color = TYRE_COMPOUND_INFO[runCompound].css
+      }
       // Banner geometry from real px: a hull box this wide, centred, plus the
       // scale that grows it past the screen corners (+margin) for a 100% clear.
       const cx = window.innerWidth / 2
@@ -248,18 +267,27 @@ export function RouteTransition() {
         const behindLen = Math.hypot(behindX, behindY) || 1
         const dirX = behindX / behindLen
         const dirY = behindY / behindLen
+        const vh = window.innerHeight / 100
+        const rush = LAUNCH_AT - REV_AT
         tyreSmoke.forEach((puff, i) => {
           const p = anchors.points[i % anchors.points.length]
-          const jitter = () => (Math.random() - 0.5) * window.innerHeight * 0.03
-          // start a little way behind the tyre so the smoke leaves it clear: the wheelspin has to stay visible
-          const lead = window.innerHeight * 0.07
-          const x0 = left + p.x * width + dirX * lead + jitter()
-          const y0 = top + p.y * height + dirY * lead + jitter()
-          const drift = window.innerHeight * (0.1 + 0.22 * Math.random())
-          const start = REV_AT + 0.08 + (i / TYRE_PUFFS) * (LAUNCH_AT - REV_AT + 0.1)
+          const spread = () => (Math.random() - 0.5) * vh * 2.5
+          // born right at the tread, a hair behind the contact patch, so it reads as coming off the rubber
+          const lead = vh * 4
+          const x0 = left + p.x * width + dirX * lead + spread()
+          const y0 = top + p.y * height + dirY * lead + spread()
+          // the plume thickens as the revs build, and keeps coming a little past the launch
+          const progress = i / (TYRE_PUFFS - 1)
+          const start = REV_AT + 0.04 + progress * (rush + 0.2) + Math.random() * 0.05
+          const peak = 0.4 + 0.25 * progress
+          // hot smoke rises while the airflow carries it back, so it curls upward as it drifts
+          const back = vh * (7 + 11 * Math.random())
+          const rise = vh * (2 + 5 * Math.random())
+          const grow = 1.6 + 1.0 * Math.random()
+          const life = 0.85 + 0.45 * Math.random()
           smokeTl
-            .fromTo(puff, { xPercent: -50, yPercent: -50, x: x0, y: y0, scale: 0.3, rotation: Math.random() * 360, autoAlpha: 0 }, { scale: 0.9, autoAlpha: 0.7, duration: 0.2, ease: 'power2.out' }, start)
-            .to(puff, { x: x0 + dirX * drift, y: y0 + dirY * drift, scale: 2.4, rotation: `+=${(Math.random() - 0.5) * 80}`, autoAlpha: 0, duration: 0.95, ease: 'power1.out' }, start + 0.2)
+            .fromTo(puff, { xPercent: -50, yPercent: -50, x: x0, y: y0, scale: 0.45, rotation: Math.random() * 360, autoAlpha: 0 }, { scale: 0.8, autoAlpha: peak, duration: 0.14, ease: 'power1.out' }, start)
+            .to(puff, { x: x0 + dirX * back, y: y0 + dirY * back - rise, scale: grow, rotation: `+=${(Math.random() - 0.5) * 50}`, autoAlpha: 0, duration: life, ease: 'power2.out' }, start + 0.14)
         })
         return smokeTl
       }
@@ -278,17 +306,19 @@ export function RouteTransition() {
         })
         .set(panel, { autoAlpha: 1, yPercent: 100 })
         .set(header, { autoAlpha: 0, y: -16 })
+        .set(chip, { autoAlpha: 0, y: 6 })
         .set(number, { autoAlpha: 0, yPercent: 90, scale: 0.92 })
         .set(car, { autoAlpha: 0, x: '90vw', y: '-35vh', scale: 0.85, rotation: 0 })
         // the car arrives yawed toward the box; its wheels roll at whatever speed it is actually moving
         .add(() => {
-          if (scene) Object.assign(scene.drive, { spin: 0, rearSpin: 0, yaw: 0.18 })
+          if (scene) Object.assign(scene.drive, { spin: 0, rearSpin: 0, yaw: 0.18, swap: 0 })
         })
         .set([...smoke, ...smokeExit, ...tyreSmoke], { autoAlpha: 0, scale: 0.4 })
         .to(panel, { yPercent: 0, duration: 0.4, ease: 'expo.out' })
         // pit-stop header + stopwatch begins
         .to(header, { autoAlpha: 1, y: 0, duration: 0.3, ease: 'power3.out' }, 0.12)
-        .to(counter, { v: stop, duration: 1.0, ease: 'none', onUpdate: renderTime }, 0.2)
+        // the clock runs until the car is released
+        .to(counter, { v: stop, duration: LAUNCH_AT - 0.2, ease: 'none', onUpdate: renderTime }, 0.2)
         // No.28 rises on the back layer
         .to(number, { autoAlpha: 1, yPercent: 0, scale: 1, duration: 0.5, ease: 'power3.out' }, 0.16)
         // car dives into the box (top-right -> centre, pushed a little low)
@@ -299,8 +329,12 @@ export function RouteTransition() {
         .to(scene?.drive ?? {}, { yaw: 0, duration: 0.6, ease: 'power3.out' }, 0.2)
         // idle exhaust drifts off the rear while parked
         .to(smoke, { autoAlpha: 0.4, scale: 1, duration: 0.5, ease: 'power2.out', stagger: 0.06 }, 0.5)
-        // the stop — a small jack settle while the clock runs
-        .to(car, { y: '9.4vh', duration: 0.14, ease: 'sine.inOut', yoyo: true, repeat: 1 }, 0.9)
+        // the stop: the car is jacked up a little for the tyre change and dropped back before the rev
+        .to(car, { y: '6.6vh', duration: 0.14, ease: 'power2.out' }, SWAP_AT - 0.03)
+        .to(car, { y: '8vh', duration: 0.12, ease: 'power2.in' }, SWAP_AT + SWAP_LEN)
+        // the four worn Softs come off and the fresh set goes on, the corner nearest the camera first (3D car only)
+        .to(scene?.drive ?? {}, { swap: 1, duration: SWAP_LEN, ease: 'none' }, SWAP_AT)
+        .to(chip, { autoAlpha: scene ? 1 : 0, y: 0, duration: 0.2, ease: 'power2.out' }, SWAP_AT - 0.05)
         // the rear axle revs against the brakes: wheelspin builds (hidden behind a blur disc once it is too fast to see)
         // while tyre smoke boils off the rear contact patches and is left hanging there as the car launches away
         .to(scene?.drive ?? {}, { rearSpin: LAUNCH_WHEELSPIN, duration: 0.3, ease: 'power2.in' }, REV_AT)
@@ -355,11 +389,51 @@ export function RouteTransition() {
         .set(knockout, { scale: 1 })
         .set(koGroup, { scale: 0 })
         .add(stopTick)
+      tlRef.current.timeScale(getPitStopSettings().timeScale)
     }
 
-    const unsubscribe = router.subscribe('onBeforeNavigate', play)
+    const unsubscribe = router.subscribe('onBeforeNavigate', () => play())
+    // What the preview page (`/pit-lab`) drives: replay without navigating, pause, scrub, slow motion.
+    const unregister = registerPitStop({
+      replay: () => play(),
+      setPaused: (paused) => {
+        tlRef.current?.paused(paused)
+      },
+      seek: (time) => {
+        const tl = tlRef.current
+        if (!tl) return
+        // A finished run has stopped the render loop; scrubbing needs it back.
+        if (sceneRef.current) {
+          gsap.ticker.remove(tick)
+          gsap.ticker.add(tick)
+        }
+        tl.pause().time(Math.min(Math.max(time, 0), tl.duration()))
+      },
+      stop: () => {
+        const tl = tlRef.current
+        if (!tl) return
+        tl.pause().progress(1)
+        stopTick()
+      },
+      applyTimeScale: () => {
+        tlRef.current?.timeScale(getPitStopSettings().timeScale)
+      },
+      status: () => {
+        const tl = tlRef.current
+        return {
+          hasScene: !!sceneRef.current,
+          hasRun: !!tl,
+          paused: tl?.paused() ?? false,
+          playing: !!tl && !tl.paused() && tl.progress() < 1,
+          time: tl?.time() ?? 0,
+          duration: tl?.duration() ?? 0,
+          compound: runCompound,
+        }
+      },
+    })
     return () => {
       unsubscribe()
+      unregister()
       stopTick()
     }
   }, [router])
@@ -384,6 +458,18 @@ export function RouteTransition() {
         <span data-timer className="font-mono text-[clamp(1.6rem,4.6vw,2.8rem)] font-semibold tabular-nums leading-none text-ink">
           0.00s
         </span>
+        {/* tyre change: worn Softs off, the fresh compound on (shown only when the 3D car is there to do it) */}
+        <span
+          data-compound
+          className="flex items-center gap-2 font-mono text-[0.68rem] uppercase tracking-[0.35em] text-silver"
+          style={{ opacity: 0, visibility: 'hidden' }}
+        >
+          <span style={{ color: TYRE_COMPOUND_INFO.soft.css }}>{TYRE_COMPOUND_INFO.soft.label}</span>
+          <span aria-hidden>→</span>
+          <span data-compound-to style={{ color: TYRE_COMPOUND_INFO.hard.css }}>
+            {TYRE_COMPOUND_INFO.hard.label}
+          </span>
+        </span>
       </div>
 
       {/* exhaust trail — drifts off the rear (upper-right) while parked */}
@@ -399,27 +485,6 @@ export function RouteTransition() {
             style={{ background: 'radial-gradient(circle, color-mix(in oklab, var(--color-accent) 16%, transparent), transparent 70%)' }}
           />
         ))}
-      </div>
-
-      {/* tyre smoke — puffs placed by the timeline on the rear contact patches; the layer sits behind the car so the smoke billows out from behind the tyres */}
-      <div aria-hidden className="absolute inset-0" style={{ zIndex: 4 }}>
-        {Array.from({ length: TYRE_PUFFS }, (_, i) => {
-          const size = 24 + ((i * 7) % 5) * 5
-          return (
-            <span
-              key={i}
-              data-tyre-smoke
-              className="absolute left-0 top-0 blur-[3px]"
-              style={{
-                width: `${size}vh`,
-                height: `${size}vh`,
-                opacity: 0,
-                visibility: 'hidden',
-                backgroundSize: '100% 100%',
-              }}
-            />
-          )
-        })}
       </div>
 
       {/* accent smoke burst — billows off the rear as the car launches out */}
@@ -445,6 +510,29 @@ export function RouteTransition() {
       >
         {driver.number}
       </span>
+
+      {/* tyre smoke — puffs placed by the timeline on the rear contact patches. The layer is above the 28 but below the
+          car (z-index 3, painted after the number), so the car body and tyres cut the smoke off where they are in front of it,
+          the way smoke from the far tyre is hidden behind the car in the real scene. */}
+      <div aria-hidden className="absolute inset-0" style={{ zIndex: 2 }}>
+        {Array.from({ length: TYRE_PUFFS }, (_, i) => {
+          const size = 13 + ((i * 7) % 5) * 2.5
+          return (
+            <span
+              key={i}
+              data-tyre-smoke
+              className="absolute left-0 top-0"
+              style={{
+                width: `${size}vh`,
+                height: `${size}vh`,
+                opacity: 0,
+                visibility: 'hidden',
+                backgroundSize: '100% 100%',
+              }}
+            />
+          )
+        })}
+      </div>
 
       {/* dot-matrix RB22 — front layer, small enough that the 28 reads behind it.
           The shadow is its own static element so the dots never get filtered. */}

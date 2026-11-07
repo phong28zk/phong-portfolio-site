@@ -20,7 +20,8 @@ mkdirSync(out, { recursive: true })
 
 const views = { front34: [0.8, 0.45, 1], side: [1, 0.12, 0], top: [0.001, 1, 0.05], rear34: [-0.8, 0.45, -1] }
 const viewer = await startViewer()
-const browser = await chromium.launch({ args: GL_ARGS })
+// PW_CHANNEL=chrome uses the installed Chrome when Playwright's own Chromium has not been downloaded.
+const browser = await chromium.launch({ args: GL_ARGS, ...(process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}) })
 for (const [name, file] of models) {
   const p = await browser.newPage({ viewport: { width: 640, height: 400 } })
   p.on('pageerror', (e) => console.log(name, 'pageerror', String(e).slice(0, 200)))

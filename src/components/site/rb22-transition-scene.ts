@@ -6,6 +6,7 @@ import {
   Color,
   DirectionalLight,
   Group,
+  MathUtils,
   Mesh,
   MeshBasicMaterial,
   PCFSoftShadowMap,
@@ -27,6 +28,8 @@ import {
 import type { Material, MeshPhysicalMaterial, Object3D } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { createTyreSkin } from './tyre-compound'
+import type { TyreCompound, TyreSkin } from './tyre-compound'
 
 /**
  * Front-right three-quarter, nose to the lower-left: the showroom angle of the final
@@ -49,9 +52,12 @@ const yieldToPage = () => new Promise<void>((resolve) => setTimeout(resolve, 16)
 export interface CarScene {
   /**
    * Animated by the timeline: wheel spin in rad/s (all four wheels, the rolling speed), extra wheelspin on the
-   * two rear wheels in rad/s (the driven axle breaking traction) and body yaw in rad.
+   * two rear wheels in rad/s (the driven axle breaking traction), body yaw in rad, and the tyre change in 0..1
+   * (0 = the old tyres on, 1 = the new ones on; every value in between is a pose, so it can be scrubbed).
    */
-  drive: { spin: number; rearSpin: number; yaw: number }
+  drive: { spin: number; rearSpin: number; yaw: number; swap: number }
+  /** Chooses the compound of the fresh tyres for the next change; the tyres coming off are always worn Softs. */
+  prepareTyres(compound: TyreCompound): void
   /**
    * Where the rear tyres touch the ground and which way "behind the car" points, as fractions of the canvas
    * (0..1, y down), for the car square-on (yaw 0). Lets the page place tyre smoke on the real contact patches.
@@ -65,21 +71,39 @@ export interface CarScene {
 }
 
 /**
- * A wheel spinning at 11,000 rpm turns about three times per frame, which strobes into a slow or reversed spin, and
- * even a third of a turn per frame makes the sidewall lettering and the hub jump around so the tyre looks loose on its
- * axle. Each frame the wheels turn at most this far (about 40 degrees, always forward, so the tyre keeps reading as a
- * steadily turning round wheel), and a motion-blur disc over every wheel sells the speed that the rotation can no
- * longer show.
+ * A tyre turning faster than the frame rate can follow strobes: the sidewall lettering and the hub jump a different
+ * angle every frame, so it looks loose on its axle (and worse at 30 fps than at 60). So the angle a wheel visibly
+ * turns is limited as a speed, not per frame, which keeps the look the same at any frame rate. Beyond that the speed is
+ * shown the way a camera shows it: the sidewall texture is smeared around the wheel (the lettering and the marking band
+ * melt into a steady ring) and a motion-blur disc over the rim sells the rest.
  */
-const MAX_WHEEL_STEP = 0.7
+const MAX_VISIBLE_SPIN = 8
+/** Never turn a wheel more than this per frame (about 17 degrees), whatever the frame time. */
+const MAX_WHEEL_STEP = 0.3
 /** How fast a wheel's speed eases toward the commanded one, per second (time constant about 70 ms). */
 const WHEEL_RESPONSE = 14
-/** Wheel speed (rad/s) at which the smear disc starts to show, and at which it is fully opaque. */
-const BLUR_FROM_SPIN = 30
-const FULL_BLUR_SPIN = 220
+/** Wheel speed (rad/s) from which the sidewall smear starts, and at which it is complete. */
+const SMEAR_FROM_SPIN = 2.5
+const FULL_SMEAR_SPIN = 14
+/** Wheel speed (rad/s) at which the rim disc starts to show, and at which it is fully opaque. */
+const BLUR_FROM_SPIN = 18
+const FULL_BLUR_SPIN = 90
 const MAX_BLUR_OPACITY = 0.88
 
-/** Radial smear that stands in for a wheel too fast to see: dark tyre ring, lighter rim ring, dark hub. */
+/** Which stage of its own change a wheel is in (see `poseTyres`): the old tyre is off by 45%, the new one starts at 55%. */
+const OLD_TYRE_OFF_BY = 0.45
+const NEW_TYRE_ON_FROM = 0.55
+/** Each corner starts its change this much later (share of the whole 0..1) than the nearer one. */
+const SWAP_STAGGER = 0.09
+/** How far (metres) a tyre travels sideways off the hub. */
+const SWAP_TRAVEL = 0.95
+/** How scuffed the tyres on the car when it arrives look (0..1). */
+const OLD_TYRE_WEAR = 0.9
+
+/**
+ * Radial smear for the wheel's rim region only (the hub, the spokes and the rim lip): the tyre's own sidewall carries its
+ * motion blur, so this fades out where the sidewall starts.
+ */
 function createWheelBlurTexture(): Texture {
   const size = 256
   const canvas = document.createElement('canvas')
@@ -87,17 +111,14 @@ function createWheelBlurTexture(): Texture {
   canvas.height = size
   const ctx = canvas.getContext('2d')!
   const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
-  gradient.addColorStop(0, 'rgba(26,28,34,0.85)')
-  gradient.addColorStop(0.2, 'rgba(34,36,44,0.8)')
-  gradient.addColorStop(0.3, 'rgba(92,98,110,0.7)')
-  gradient.addColorStop(0.55, 'rgba(64,68,78,0.72)')
-  gradient.addColorStop(0.64, 'rgba(18,18,20,0.95)')
-  gradient.addColorStop(0.74, 'rgba(18,18,20,0.95)')
-  gradient.addColorStop(0.8, 'rgba(150,30,52,0.7)')
-  gradient.addColorStop(0.88, 'rgba(120,26,46,0.62)')
-  gradient.addColorStop(0.93, 'rgba(18,18,20,0.95)')
-  gradient.addColorStop(0.97, 'rgba(14,14,16,0.92)')
-  gradient.addColorStop(1, 'rgba(14,14,16,0)')
+  gradient.addColorStop(0, 'rgba(26,28,34,0.9)')
+  gradient.addColorStop(0.16, 'rgba(34,36,44,0.86)')
+  gradient.addColorStop(0.28, 'rgba(92,98,110,0.74)')
+  gradient.addColorStop(0.5, 'rgba(64,68,78,0.78)')
+  gradient.addColorStop(0.64, 'rgba(20,22,30,0.92)')
+  gradient.addColorStop(0.69, 'rgba(14,14,18,0.92)')
+  gradient.addColorStop(0.73, 'rgba(14,14,18,0)')
+  gradient.addColorStop(1, 'rgba(14,14,18,0)')
   ctx.fillStyle = gradient
   ctx.fillRect(0, 0, size, size)
   const texture = new Texture(canvas)
@@ -202,6 +223,42 @@ function createRubberBump(): DataTexture {
   return texture
 }
 
+/** Colour of the T-Cam fin on top of the airbox (the exported livery has it lime yellow). */
+const T_CAM_COLOUR = '#08090b'
+
+/**
+ * The nose cone's yellow zone has black patches printed on the decal sheet (the panel around the Ford and RB badges). Inside
+ * these rectangles of the sheet (texture UV space) every black texel is painted the nose yellow, the paint texture's own
+ * yellow; the badges keep their colours.
+ */
+const NOSE_BLACK_ZONES = [
+  { u: [0.79, 1.0], v: [0.3, 0.6] },
+  { u: [0.87, 1.0], v: [0.0, 0.1] },
+] as const
+const NOSE_YELLOW = '#e6a600'
+
+function clearNoseBlack(material: MeshPhysicalMaterial) {
+  const inZone = NOSE_BLACK_ZONES.map(
+    ({ u, v }) => `( noseUv.x > ${u[0].toFixed(3)} && noseUv.x < ${u[1].toFixed(3)} && noseUv.y > ${v[0].toFixed(3)} && noseUv.y < ${v[1].toFixed(3)} )`,
+  ).join(' || ')
+  const yellow = new Color(NOSE_YELLOW) // already in the linear working space
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      /* glsl */ `#include <map_fragment>
+      #ifdef USE_MAP
+        vec2 noseUv = fract( vMapUv );
+        if ( ${inZone} ) {
+          float noseBlack = 1.0 - smoothstep( 0.02, 0.12, max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ) );
+          diffuseColor.rgb = mix( diffuseColor.rgb, vec3( ${yellow.r.toFixed(4)}, ${yellow.g.toFixed(4)}, ${yellow.b.toFixed(4)} ), noseBlack );
+        }
+      #endif`,
+    )
+  }
+  material.customProgramCacheKey = () => 'decal-nose-clear'
+  material.needsUpdate = true
+}
+
 /**
  * Surface tuning on top of the exported materials. The carbon albedo is nearly black, so the floor, wings and
  * bargeboards drop out as flat dark shapes: lift it and put a gloss coat over the weave so the studio softboxes
@@ -218,6 +275,9 @@ function tuneMaterials(root: Object3D, anisotropy: number) {
       const lit = material as MeshPhysicalMaterial
       // Livery decals and plain panels keep their pigment: the exported specular was washing red and yellow to pink and peach.
       if (/^(redbull_decals|redbull_detail|redbull_color|generics2|redbull_number)/.test(lit.name) && lit.isMeshPhysicalMaterial) lit.specularIntensity = 0.35
+      if (lit.name.startsWith('redbull_decals')) clearNoseBlack(lit)
+      // The T-Cam fin on top of the airbox is the only thing on this material: black instead of the exported lime.
+      if (lit.name.startsWith('redbull_color')) lit.color.set(T_CAM_COLOUR)
       if (lit.name.startsWith('redbull_carbon')) {
         lit.color.setScalar(CARBON_LIFT)
         if (lit.isMeshPhysicalMaterial) {
@@ -319,17 +379,80 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
   const middleZ = [...wheelZ.values()].reduce((a, b) => a + b, 0) / wheelZ.size
   const rearWheels = new Set(wheels.filter((w) => (wheelZ.get(w) ?? 0) < middleZ))
 
-  const drive = { spin: 0, rearSpin: 0, yaw: 0 }
+  const drive = { spin: 0, rearSpin: 0, yaw: 0, swap: 0 }
   /** Each wheel's current speed in rad/s: it follows the commanded speed with some inertia. */
   const wheelSpeed = new Map<Object3D, number>()
+
+  // Tyre change. Every corner carries two wheels at the same place: the fitted one (the exported tyre, shown worn) and a
+  // spare that starts hidden and sideways off the hub. Each has its own sidewall material, so the compound and the wear
+  // can differ. `poseTyres` slides the fitted wheel off and the spare on from `drive.swap`.
+  interface Corner {
+    fitted: Object3D
+    spare: Object3D
+    fittedSkin: TyreSkin | null
+    spareSkin: TyreSkin | null
+    rest: Vector3
+    outward: Vector3
+    order: number
+  }
+  const skinOf = (wheel: Object3D): TyreSkin | null => {
+    let skin: TyreSkin | null = null
+    wheel.traverse((o) => {
+      const mesh = o as Mesh
+      if (!mesh.isMesh || Array.isArray(mesh.material) || mesh.material.name !== 'sidewall.007') return
+      skin ??= createTyreSkin(mesh.material as MeshPhysicalMaterial)
+      mesh.material = skin.material
+    })
+    return skin
+  }
+  const corners: Corner[] = wheels.map((fitted) => {
+    const spare = fitted.clone()
+    spare.name = `${fitted.name}-spare`
+    spare.visible = false
+    fitted.parent?.add(spare)
+    // "Outward" is the car's lateral axis (world X, the car faces +Z) pointing away from the middle, in the wheel's parent frame.
+    const at = fitted.getWorldPosition(new Vector3())
+    const lateral = new Vector3(Math.sign(at.x) || 1, 0, 0)
+    const parent = fitted.parent ?? model
+    const outward = parent.worldToLocal(at.clone().add(lateral)).sub(parent.worldToLocal(at.clone()))
+    return { fitted, spare, fittedSkin: skinOf(fitted), spareSkin: skinOf(spare), rest: fitted.position.clone(), outward, order: 0 }
+  })
+  // The corner nearest the camera is serviced first.
+  ;[...corners]
+    .sort((a, b) => camera.position.distanceTo(a.fitted.getWorldPosition(new Vector3())) - camera.position.distanceTo(b.fitted.getWorldPosition(new Vector3())))
+    .forEach((corner, i) => { corner.order = i })
+  const allWheels = corners.flatMap((c) => [c.fitted, c.spare])
+  const skins = new Map<Object3D, TyreSkin | null>(corners.flatMap((c) => [[c.fitted, c.fittedSkin], [c.spare, c.spareSkin]] as const))
+  const rearAll = new Set(corners.filter((c) => rearWheels.has(c.fitted)).flatMap((c) => [c.fitted, c.spare]))
+
+  const prepareTyres = (compound: TyreCompound) => {
+    for (const c of corners) {
+      c.fittedSkin?.setCompound('soft', OLD_TYRE_WEAR)
+      c.spareSkin?.setCompound(compound, 0)
+    }
+  }
+  /** Poses every corner for `progress` 0..1: old tyre slides out, new one slides in, nearer corners first. */
+  const poseTyres = (progress: number) => {
+    const span = 1 - SWAP_STAGGER * (corners.length - 1)
+    for (const c of corners) {
+      const q = MathUtils.clamp((progress - c.order * SWAP_STAGGER) / span, 0, 1)
+      const off = MathUtils.clamp(q / OLD_TYRE_OFF_BY, 0, 1)
+      const on = MathUtils.clamp((q - NEW_TYRE_ON_FROM) / (1 - NEW_TYRE_ON_FROM), 0, 1)
+      c.fitted.visible = off < 1
+      c.spare.visible = on > 0
+      c.fitted.position.copy(c.rest).addScaledVector(c.outward, off * off * SWAP_TRAVEL)
+      c.spare.position.copy(c.rest).addScaledVector(c.outward, (1 - on) ** 3 * SWAP_TRAVEL)
+    }
+  }
+  prepareTyres('soft')
 
   // One motion-blur disc per wheel, laid on the sidewall that faces the camera (for the wheels on the far side of the car
   // that is the inner face; on the outer face it would sit behind the tyre and peek out beside it like a second, loose
   // wheel) and fading in with that wheel's own speed. Its centre is the wheel's axle and its radius the tyre's, so it
-  // stays concentric with the tyre.
+  // stays concentric with the tyre. The spare wheels are cloned before this, so each disc is its own.
   const blurTexture = createWheelBlurTexture()
   const blurDiscs = new Map<Object3D, Mesh>()
-  for (const wheel of wheels) {
+  for (const wheel of allWheels) {
     const worldBox = new Box3().setFromObject(wheel)
     const low = wheel.worldToLocal(worldBox.min.clone())
     const high = wheel.worldToLocal(worldBox.max.clone())
@@ -378,16 +501,24 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
     renderer.initTexture(texture) // one upload per slice of time instead of all of them inside one frame
     await yieldToPage()
   }
+  // Everything that is hidden until a transition needs it (the spare wheels, the rim discs) is shown for this one pass, so
+  // its shader program compiles now and not on the first frame it appears.
+  for (const wheel of allWheels) wheel.visible = true
+  for (const disc of blurDiscs.values()) disc.visible = true
   await renderer.compileAsync(scene, camera)
   await yieldToPage()
   renderer.render(scene, camera)
+  for (const disc of blurDiscs.values()) disc.visible = false
+  poseTyres(0)
 
   return {
     drive,
     resize,
+    prepareTyres,
     rearSmokeAnchors() {
       const yaw = pivot.rotation.y
       pivot.rotation.y = 0
+      poseTyres(0) // the fitted wheels at their hubs, wherever the last run left them
       scene.updateMatrixWorld(true)
       const project = (p: Vector3) => {
         const ndc = p.clone().project(camera)
@@ -416,18 +547,20 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
       // appears at 5,000 px/s or a burnout that starts mid-frame spins the tyre up smoothly, and per-frame noise in
       // the commanded speed never reaches the tyre.
       const response = 1 - Math.exp(-dt * WHEEL_RESPONSE)
-      for (const wheel of wheels) {
-        const target = drive.spin + (rearWheels.has(wheel) ? drive.rearSpin : 0)
+      for (const wheel of allWheels) {
+        const target = drive.spin + (rearAll.has(wheel) ? drive.rearSpin : 0)
         const speed = (wheelSpeed.get(wheel) ?? 0) + (target - (wheelSpeed.get(wheel) ?? 0)) * response
         wheelSpeed.set(wheel, speed)
-        wheel.rotation.x += Math.min(speed * dt, MAX_WHEEL_STEP)
-        // Any wheel that turns too fast to read, front or rear, fades into its own smear disc.
-        const blur = Math.min(1, Math.max(0, (speed - BLUR_FROM_SPIN) / (FULL_BLUR_SPIN - BLUR_FROM_SPIN))) * MAX_BLUR_OPACITY
+        // The wheel shows at most MAX_VISIBLE_SPIN of its speed; the rest is shown as blur (below).
+        wheel.rotation.x += Math.min(Math.min(speed, MAX_VISIBLE_SPIN) * dt, MAX_WHEEL_STEP)
+        skins.get(wheel)?.setSmear(MathUtils.smoothstep(speed, SMEAR_FROM_SPIN, FULL_SMEAR_SPIN))
+        const blur = MathUtils.smoothstep(speed, BLUR_FROM_SPIN, FULL_BLUR_SPIN) * MAX_BLUR_OPACITY
         const disc = blurDiscs.get(wheel)
         if (!disc) continue
         disc.visible = blur > 0.01
         ;(disc.material as MeshBasicMaterial).opacity = blur
       }
+      poseTyres(drive.swap)
       pivot.rotation.y = drive.yaw
       renderer.render(scene, camera)
     },
