@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
-import { CAR_WAIT_MS, createIntroCarPass, IntroCarLayer, PASS_SECONDS } from './intro-car-pass'
+import { CAR_WAIT_MS, createIntroCarPass, IntroCarLayer } from './intro-car-pass'
 import type { IntroCarPass } from './intro-car-pass'
 
 const COLUMNS = [0, 1, 2, 3, 4]
@@ -12,7 +12,8 @@ const MESH_OFF =
 const MESH_ON =
   'radial-gradient(circle, rgba(120,0,0,0.65) 1.1px, transparent 1.5px)'
 
-const INTRO_PLAYED_KEY = 'rs-played'
+/** sessionStorage flag set once the intro has run; clearing it and reloading plays the intro again (see `/pit-lab`). */
+export const INTRO_PLAYED_KEY = 'rs-played'
 /** Fired on window when the intro ends or is skipped; other heavy loaders wait for it (see route-transition.tsx). */
 export const INTRO_END_EVENT = 'rs-intro-end'
 let introPlayedInRuntime = false
@@ -115,17 +116,21 @@ export function RaceStartIntro() {
       // a beat on the line, then the whole screen drops dark
       .to([gantry, go, skipHint], { scale: 1.08, autoAlpha: 0, duration: 0.35, ease: 'power2.in' }, 'out+=0.55')
       .to(dark, { autoAlpha: 1, duration: 0.35, ease: 'power2.in' }, 'out+=0.55')
-      // hold in the dark only if the car is not ready yet (capped; the poster crosses instead if it never comes)
+      // hold in the dark only if the shot is not ready yet (capped; the poster crosses instead if it never comes). Then the
+      // pass is added to the timeline from here, as its length depends on which of the two is shown.
       .add(() => {
         tl.pause()
         void Promise.race([carPass.ready, new Promise((resolve) => globalThis.setTimeout(resolve, CAR_WAIT_MS))]).then(() => {
-          if (!killed) tl.resume()
+          if (killed) return
+          const at = tl.time() + 0.05
+          const seconds = carPass.addTo(tl, at)
+          // the cars are leaving the frame: lift the curtain as they clear
+          tl.to(root, { yPercent: -100, duration: 0.7, ease: 'expo.inOut' }, at + seconds - 0.1)
+          tl.resume()
         })
       }, 'out+=0.9')
-    tl.addLabel('pass', 'out+=0.92')
-    carPass.addTo(tl, 'pass')
-    // the car is at the edge of the frame: lift the curtain as it clears
-    tl.to(root,{ yPercent: -100, duration: 0.7, ease: 'expo.inOut' }, `pass+=${PASS_SECONDS - 0.1}`)
+      // keeps the timeline open past the pause above, so it cannot complete before the pass has been added
+      .to({}, { duration: 0.1 }, 'out+=0.95')
 
     frameId = window.requestAnimationFrame(() => {
       markIntroPlayed()
