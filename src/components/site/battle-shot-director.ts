@@ -1,42 +1,50 @@
 import { MathUtils, Vector3 } from 'three'
 
 /**
- * The edit for the race-start intro: Hamilton's W11 and Verstappen's RB16B side by side on the back straight at Yas Marina,
- * cut like a rivalry highlight on a short-video feed. Everything here is a pure function of time, so the intro timeline can
- * play, scrub or skip it; nothing keeps state.
+ * The edit for the race-start intro: the last three seconds of a lap. Hamilton's W11 and Verstappen's RB16B run side by side
+ * at the finish line of the Yas Marina straight, drop into slow motion and cross it a nose apart, the RB16B first.
+ * Everything here is a pure function of time, so the intro timeline can play, scrub or skip it; nothing keeps state.
  *
  * World: the track runs along +Z, x is across it (+X is to the left of a car facing +Z), y is up, all in metres.
  */
 
 /** Length of the whole shot, in seconds. */
-export const BATTLE_SECONDS = 3.9
-/** Ground speed of the pair along the straight, m/s (about 280 km/h). */
+export const BATTLE_SECONDS = 3.0
+/** Ground speed of the pair along the straight at full playback rate, m/s (about 280 km/h). */
 export const CAR_SPEED = 78
+/** Where the finish line is painted on the track (z, metres). */
+export const FINISH_Z = 300
+/** Distance from each car's model origin (the centre of its footprint) to its nose, from the models' bounding boxes. */
+export const NOSE_OFFSET = { w11: 2.849, rb16b: 2.755 } as const
+/** How far the RB16B nose is ahead of the W11 nose as it crosses the line, metres. */
+export const FINISH_GAP = 0.12
+/** The photo-finish margin as the timing overlay shows it. */
+export const FINISH_DELTA_LABEL = `Δ ${(FINISH_GAP / CAR_SPEED).toFixed(3)} s · RB16B`
 
-/** Start time of each shot; the last one runs to BATTLE_SECONDS. */
-const CUTS = [0, 0.95, 1.95, 2.95]
-const FADE_OUT = 0.14
+/** Head-on shot A runs to this time; side-on shot B takes over and runs to BATTLE_SECONDS. */
+const CUT = 1.3
+/** The RB16B nose reaches the line at this time, inside the slow-motion hold. */
+const LINE_TIME = 2.3
+const SLOW_RATE = 0.18
+const RAMP_START = 1.6
+const RAMP_END = 2.2
+const FADE_START = 2.72
+/** Lane centres, metres either side of the track centre line: the RB16B is the one nearer shot B's camera. */
+const LANE = { w11: -1.1, rb16b: 1.1 } as const
 
-const hash = (n: number) => {
-  const s = Math.sin(n * 127.1) * 43758.5453
-  return s - Math.floor(s)
-}
 const smooth = MathUtils.smoothstep
 
-// --- time: a speed ramp, so the middle of the edit drops into slow motion and the rest rushes ---
+// --- time: full speed into the last metres, then the ramp down into slow motion ---
 
 const TABLE_STEPS_PER_SECOND = 480
-const rateAt = (t: number) => {
-  let rate = 1
-  rate = MathUtils.lerp(rate, 0.38, smooth(t, 1.12, 1.26) * (1 - smooth(t, 1.6, 1.78)))
-  rate = MathUtils.lerp(rate, 1.45, smooth(t, 1.95, 2.05) * (1 - smooth(t, 2.8, 2.95)))
-  return rate
-}
+/** Car time passing per second of real time: 1 at full speed, SLOW_RATE in the slow-motion hold. */
+export const playbackRate = (t: number) => MathUtils.lerp(1, SLOW_RATE, smooth(t, RAMP_START, RAMP_END))
+
 // Car time is the integral of the rate, tabulated once.
 const carTimeTable = (() => {
   const table = [0]
   const n = Math.ceil(BATTLE_SECONDS * TABLE_STEPS_PER_SECOND)
-  for (let i = 1; i <= n; i++) table.push(table[i - 1] + rateAt(i / TABLE_STEPS_PER_SECOND) / TABLE_STEPS_PER_SECOND)
+  for (let i = 1; i <= n; i++) table.push(table[i - 1] + playbackRate(i / TABLE_STEPS_PER_SECOND) / TABLE_STEPS_PER_SECOND)
   return table
 })()
 /** Seconds of car motion that have happened by real time t. */
@@ -45,31 +53,43 @@ export function carTime(t: number): number {
   const i = Math.min(Math.floor(f), carTimeTable.length - 2)
   return MathUtils.lerp(carTimeTable[i], carTimeTable[i + 1], f - i)
 }
+const LINE_CAR_TIME = carTime(LINE_TIME)
 
 // --- the two cars ---
 
 export interface CarPose {
   x: number
+  /** Where the car's model origin is; add NOSE_OFFSET for the nose. */
   z: number
   yaw: number
 }
+export interface CarPoses {
+  w11: CarPose
+  rb16b: CarPose
+}
 
-/** Where both cars are at car time ct. Lewis leads, Max sits in his tow, pulls out beside him, then goes ahead. */
-export function carPoses(ct: number): { w11: CarPose; rb16b: CarPose } {
-  const base = CAR_SPEED * ct
-  const w11x = (c: number) => -1.7 + 0.22 * Math.sin(c * 2.3)
-  const rbx = (c: number) => -1.7 + 3.4 * smooth(c, 0.45, 1.25) - 1.9 * smooth(c, 2.5, 3.6) + 0.18 * Math.sin(c * 2.9 + 1)
-  const rbz = (c: number) => CAR_SPEED * c - 12 + 18 * smooth(c, 0.5, 1.9) + 5 * smooth(c, 1.9, 3.9)
-  const yawOf = (x: (c: number) => number, c: number) => Math.atan2(x(c + 0.02) - x(c - 0.02), CAR_SPEED * 0.04)
-  return {
-    w11: { x: w11x(ct), z: base + 4, yaw: yawOf(w11x, ct) },
-    rb16b: { x: rbx(ct), z: rbz(ct), yaw: yawOf(rbx, ct) },
-  }
+export const makeCarPoses = (): CarPoses => ({ w11: { x: 0, z: 0, yaw: 0 }, rb16b: { x: 0, z: 0, yaw: 0 } })
+
+/**
+ * Where both cars are at car time ct. The RB16B nose is exactly on the line at LINE_TIME. Lewis starts a car length and
+ * more up the road; Max closes through his tow and draws level a hair before the line, finishing FINISH_GAP ahead.
+ */
+export function carPoses(ct: number, out: CarPoses = makeCarPoses()): CarPoses {
+  const rbNose = FINISH_Z + CAR_SPEED * (ct - LINE_CAR_TIME)
+  const lead = MathUtils.lerp(-1.5, FINISH_GAP, smooth(ct, LINE_CAR_TIME - 0.9, LINE_CAR_TIME - 0.1))
+  out.rb16b.x = LANE.rb16b
+  out.rb16b.z = rbNose - NOSE_OFFSET.rb16b
+  out.rb16b.yaw = 0
+  out.w11.x = LANE.w11
+  out.w11.z = rbNose - lead - NOSE_OFFSET.w11
+  out.w11.yaw = 0
+  return out
 }
 
 // --- camera ---
 
 export interface ShotFrame {
+  /** 0 for the head-on shot, 1 for the side-on one. */
   shot: number
   position: Vector3
   lookAt: Vector3
@@ -79,164 +99,94 @@ export interface ShotFrame {
   roll: number
   /** Motion blur on whatever is not in focus: direction (unit, screen space), length in pixels at 1080p, and radial amount. */
   blur: { x: number; y: number; amount: number; radial: number }
-}
-
-const shake = (t: number, amount: number, speed: number) =>
-  amount * (Math.sin(t * 17.3 * speed) * 0.55 + Math.sin(t * 41.7 * speed + 1.3) * 0.3 + Math.sin(t * 83.1 * speed + 2.1) * 0.15)
-
-const centreOf = (ct: number, target = new Vector3()) => {
-  const { w11, rb16b } = carPoses(ct)
-  return target.set((w11.x + rb16b.x) / 2, 0, (w11.z + rb16b.z) / 2)
-}
-
-const shotIndex = (t: number) => {
-  let shot = 0
-  for (let i = 0; i < CUTS.length; i++) if (t >= CUTS[i]) shot = i
-  return shot
-}
-
-/** The camera at (stuttered) time t. `pose` is the pair's centre, which the shots aim at. */
-export function frameAt(t: number): ShotFrame {
-  const shot = shotIndex(t)
-  const local = t - CUTS[shot]
-  const length = (CUTS[shot + 1] ?? BATTLE_SECONDS) - CUTS[shot]
-  const u = local / length
-  const ct = carTime(t)
-  const pair = centreOf(ct)
-  const position = new Vector3()
-  const lookAt = new Vector3()
-  let fov = 30
-  let roll = 0
-  let blur = { x: 1, y: 0, amount: 0, radial: 0 }
-
-  if (shot === 0) {
-    // A long lens low beside the track, head-on: the pair grows out of the distance, the lights behind them squashed together.
-    const landing = centreOf(carTime(CUTS[1]))
-    position.set(4.2 + shake(t, 0.03, 1), 0.7 + shake(t + 3, 0.025, 1), landing.z + 15)
-    lookAt.copy(pair).add(new Vector3(-0.4, 0.55, 0))
-    fov = MathUtils.lerp(13, 11, u)
-    roll = 0.03 * (1 - u)
-    blur = { x: 1, y: 0, amount: 10, radial: 0.04 }
-  } else if (shot === 1) {
-    // Side-on at wheel height, tracking in slow motion: Max edges alongside, the road smears behind.
-    position.set(pair.x + MathUtils.lerp(9.4, 7.2, u) + shake(t, 0.05, 1.4), 0.5 + shake(t + 5, 0.04, 1.4), pair.z - 1.2 + MathUtils.lerp(-1.6, 1.4, u))
-    lookAt.copy(pair).add(new Vector3(0, 0.42, 0))
-    fov = MathUtils.lerp(24, 19, u)
-    roll = -0.025
-    blur = { x: 1, y: 0, amount: 78, radial: 0 }
-  } else if (shot === 2) {
-    // Low behind, close, a wide lens: the Red Bull draws ahead through the Mercedes' tow.
-    position.set(pair.x + 0.5 + shake(t, 0.06, 1.8), 0.55 + shake(t + 7, 0.05, 1.8), pair.z - MathUtils.lerp(13.5, 8.5, u))
-    lookAt.copy(pair).add(new Vector3(0, 0.62, 3))
-    fov = MathUtils.lerp(34, 40, u)
-    roll = 0.05 - 0.09 * u
-    blur = { x: 0.35, y: 0, amount: 26, radial: 0.2 }
-  } else {
-    // Trackside, the camera standing still: the pair blasts past it and the lens whips round to follow.
-    const pass = centreOf(carTime(CUTS[3] + 0.5 * length))
-    position.set(-5.6 + shake(t, 0.03, 1), 0.42 + shake(t + 9, 0.03, 1), pass.z)
-    lookAt.copy(pair).add(new Vector3(0, 0.5, 0))
-    const closeness = 1 - MathUtils.clamp(Math.abs(pair.z - pass.z) / 40, 0, 1)
-    fov = MathUtils.lerp(26, 52, closeness * closeness)
-    roll = 0.04 * Math.sin(u * 5)
-    blur = { x: 1, y: 0, amount: 30 + 150 * closeness * closeness, radial: 0 }
-  }
-
-  // A punch on every cut: the lens starts a touch tight and settles.
-  fov *= 1 - 0.1 * Math.exp(-local * 13)
-  return { shot, position, lookAt, fov, roll, blur }
-}
-
-// --- sound ---
-
-/**
- * What the two engines sound like at (real, not stuttered) time t, following the edit: they climb through the shot, drop
- * to a deep growl in the slow motion, and the last shot is a fly-by with the pitch falling away as they pass the camera.
- * Plain numbers, so the intro's sound can play it without knowing anything about the scene.
- */
-export function soundAt(t: number): { pitch: number; level: number; pan: number } {
-  const shot = shotIndex(t)
-  const local = t - CUTS[shot]
-  const length = (CUTS[shot + 1] ?? BATTLE_SECONDS) - CUTS[shot]
-  const u = MathUtils.clamp(local / length, 0, 1)
-  // The speed ramp is the pitch ramp: slow motion drags the engines down, the rush after it pulls them up.
-  const rate = (carTime(t + 0.02) - carTime(t - 0.02)) / 0.04
-  let pitch = (300 + 170 * smooth(t, 0, BATTLE_SECONDS)) * (0.55 + 0.45 * rate)
-  let level: number
-  let pan = 0
-  if (shot === 0) {
-    // head-on, far off and coming: Doppler raises the pitch, the level swells
-    pitch *= 1.15
-    level = MathUtils.lerp(0.25, 0.75, u * u)
-    pan = 0.2
-  } else if (shot === 1) {
-    level = 1
-  } else if (shot === 2) {
-    level = 0.8
-  } else {
-    // the camera stands still and the pair go past it at the middle of the shot
-    const passing = smooth(u, 0.35, 0.65)
-    pitch *= MathUtils.lerp(1.18, 0.8, passing)
-    level = MathUtils.lerp(0.6, 1, smooth(u, 0, 0.45)) * (1 - 0.75 * smooth(u, 0.5, 1))
-    pan = MathUtils.lerp(-0.3, 0.9, passing)
-  }
-  // a dip right after each cut, so the cuts are heard, and the engines are gone with the picture
-  for (const cut of CUTS) if (cut > 0 && t >= cut) level *= 1 - 0.6 * Math.exp(-(t - cut) * 28)
-  level *= 1 - smooth(t, BATTLE_SECONDS - 0.3, BATTLE_SECONDS)
-  return { pitch, level: MathUtils.clamp(level, 0, 1), pan }
-}
-
-// --- the glitch layer ---
-
-export interface GlitchFrame {
-  /** 0..1, how hard the picture is tearing. */
-  glitch: number
-  /** Changes in steps, so the tearing pattern jumps instead of crawling. */
-  seed: number
-  /** White flash on the cut. */
-  flash: number
-  /** Fade to black at the very end. */
+  /** Fade to black at the end, 0..1. */
   fade: number
   /** Letterbox bar height as a share of the frame; it slides in at the start. */
   bars: number
 }
 
-export function glitchAt(t: number): GlitchFrame {
-  let glitch = 0
-  let flash = 0
-  for (const cut of CUTS) {
-    const d = t - cut
-    if (cut > 0 && d >= 0 && d < 0.1) glitch = Math.max(glitch, 0.22 * Math.exp(-d * 20))
-    if (d >= 0 && cut > 0) flash = Math.max(flash, 0.5 * Math.exp(-d * 22))
-  }
-  // small tears now and then, and a heavy one as the pair clears the camera
-  const step = Math.floor(t * 17)
-  if (hash(step) > 0.99) glitch = Math.max(glitch, 0.1)
-  const tail = (t - (BATTLE_SECONDS - 0.4)) / 0.4
-  if (tail > 0) glitch = Math.max(glitch, 0.15 * tail)
-  return {
-    glitch: Math.min(glitch, 1),
-    seed: Math.floor(t * 12) + 1,
-    flash,
-    fade: smooth(t, BATTLE_SECONDS - FADE_OUT, BATTLE_SECONDS),
-    bars: smooth(t, 0.05, 0.5) * 0.12,
-  }
-}
+export const makeShotFrame = (): ShotFrame => ({
+  shot: 0,
+  position: new Vector3(),
+  lookAt: new Vector3(),
+  fov: 30,
+  roll: 0,
+  blur: { x: 1, y: 0, amount: 0, radial: 0 },
+  fade: 0,
+  bars: 0,
+})
+
+const shake = (t: number, amount: number, speed: number) =>
+  amount * (Math.sin(t * 17.3 * speed) * 0.55 + Math.sin(t * 41.7 * speed + 1.3) * 0.3 + Math.sin(t * 83.1 * speed + 2.1) * 0.15)
+
+const scratchPoses = makeCarPoses()
 
 /**
- * The time the picture shows. After each cut the frame rate drops for a moment and now and then a frame is held, so the
- * edit judders the way a short-video effect does; the glitch layer itself keeps running on real time.
+ * The camera at time t, written into `out` (pass the same one every frame so the render loop allocates nothing).
+ * Shot A: a long lens low on the centre line past the finish, the pair running at it. Shot B: on the finish line, side-on
+ * at wheel height, the camera standing still while the noses arrive, then easing along with the pair as they pass.
  */
-export function stutterTime(t: number): number {
-  let shown = t
-  let lastCut = 0
-  for (const cut of CUTS) {
-    const d = t - cut
-    if (d >= 0) lastCut = cut
-    if (d > 0.02 && d < 0.2) shown = cut + Math.floor(d / 0.055) * 0.055
+export function frameAt(t: number, out: ShotFrame = makeShotFrame()): ShotFrame {
+  const ct = carTime(t)
+  const rate = playbackRate(t)
+  const poses = carPoses(ct, scratchPoses)
+  const pairZ = (poses.w11.z + NOSE_OFFSET.w11 + poses.rb16b.z + NOSE_OFFSET.rb16b) / 2 - 2.6
+  const { position, lookAt, blur } = out
+
+  if (t < CUT) {
+    const u = t / CUT
+    out.shot = 0
+    position.set(0.8 + shake(t, 0.02, 1), 1.1 + shake(t + 3, 0.02, 1), FINISH_Z + 24)
+    lookAt.set(0, 0.6, pairZ)
+    out.fov = MathUtils.lerp(19, 15, u)
+    out.roll = 0.02 * (1 - u)
+    blur.x = 1
+    blur.y = 0
+    blur.amount = 8
+    blur.radial = 0.03
+  } else {
+    // The camera is a little past the line, so the far car's nose is not hidden behind the near car's.
+    out.shot = 1
+    const follow = smooth(t, LINE_TIME - 0.1, FADE_START)
+    position.set(9 + shake(t, 0.015, 1), 0.55 + shake(t + 5, 0.012, 1), FINISH_Z + 5)
+    lookAt.set(0, 0.5, MathUtils.lerp(FINISH_Z, pairZ, follow))
+    out.fov = MathUtils.lerp(26, 22, smooth(t, CUT, RAMP_END))
+    out.roll = 0
+    blur.x = 1
+    blur.y = 0
+    // the blur follows the cars' speed, so the slow motion is crisp
+    blur.amount = 60 * rate
+    blur.radial = 0
   }
-  const hold = Math.floor(t * 9)
-  // a held frame never reaches back across a cut into the previous shot
-  if (hash(hold * 3.7) > 0.97) shown = Math.max(Math.min(shown, hold / 9), lastCut)
-  return shown
+  out.fade = smooth(t, FADE_START, BATTLE_SECONDS)
+  out.bars = smooth(t, 0.05, 0.5) * 0.12
+  return out
+}
+
+// --- sound ---
+
+/**
+ * What the two engines sound like at time t: flat out and swelling as they run at the camera, then pitch and level glide
+ * down with the speed ramp into a deep growl, and gone with the picture. Plain numbers, so the intro's sound can play it
+ * without knowing anything about the scene.
+ */
+export function soundAt(t: number): { pitch: number; level: number; pan: number } {
+  const rate = playbackRate(t)
+  // the speed ramp is the pitch ramp
+  let pitch = (330 + 110 * smooth(t, 0, RAMP_START)) * (0.5 + 0.5 * rate)
+  let level: number
+  let pan: number
+  if (t < CUT) {
+    // head-on and coming: Doppler lifts the pitch, the level swells
+    const u = t / CUT
+    pitch *= 1.1
+    level = MathUtils.lerp(0.3, 0.85, u * u)
+    pan = 0.1
+  } else {
+    // beside the camera, which stands on the line: the pair sweep from one side to the other as they cross it
+    level = MathUtils.lerp(0.85, 1, smooth(t, CUT, LINE_TIME))
+    pan = MathUtils.lerp(0.4, -0.4, smooth(t, LINE_TIME - 0.3, FADE_START))
+  }
+  level *= 1 - smooth(t, FADE_START - 0.1, BATTLE_SECONDS)
+  return { pitch, level: MathUtils.clamp(level, 0, 1), pan }
 }

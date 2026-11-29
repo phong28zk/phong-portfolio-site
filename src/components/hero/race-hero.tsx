@@ -24,8 +24,6 @@ export function RaceHero() {
       ref={root}
       className="relative flex min-h-screen flex-col overflow-hidden"
     >
-      {/* atmosphere: the page-wide contour field shows through; this grid just anchors the top right */}
-      <div aria-hidden className="bg-telemetry-grid pointer-events-none absolute inset-0 opacity-[0.5] [mask-image:radial-gradient(ellipse_at_60%_30%,#000,transparent_75%)]" />
 
       <div className="relative z-[2] mx-auto flex w-full max-w-7xl flex-1 items-center px-6 pt-20 pb-8 sm:px-10 lg:pt-16">
         <div className="w-full max-w-5xl">
@@ -40,12 +38,12 @@ export function RaceHero() {
               <span>{driver.location}</span>
             </div>
 
-            <h1 className="font-signature uppercase leading-[1.02] tracking-[0.02em] text-ink">
+            <h1 className="font-signature uppercase leading-[0.88] tracking-[-0.01em] text-ink">
               {driver.nameLines.map((line) => (
                 <span key={line} className="reveal-mask block">
                   <span
                     data-hero-line
-                    className={`reveal-line block text-[clamp(1.8rem,5vw,4rem)] ${line === 'PHONG' ? 'text-accent' : ''}`}
+                    className={`reveal-line block text-[clamp(2rem,5.5vw,4.4rem)] ${line === 'PHONG' ? 'text-accent' : ''}`}
                   >
                     {line}
                   </span>
@@ -69,7 +67,7 @@ export function RaceHero() {
               <Link
                 to="/on-track"
                 data-cursor
-                className="group clip-chamfer btn-hazard inline-flex items-center gap-2 bg-accent px-6 py-3.5 font-mono text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-ink-pit transition-colors duration-300 hover:bg-accent-hi"
+                className="group clip-chamfer btn-hazard inline-flex items-center gap-2 btn-primary px-6 py-3.5 font-mono text-[0.78rem] font-semibold uppercase tracking-[0.16em]"
               >
                 View featured products
                 <span aria-hidden className="transition-transform duration-300 group-hover:translate-x-1">&rarr;</span>
@@ -77,7 +75,7 @@ export function RaceHero() {
               <a
                 href={`mailto:${driver.email}`}
                 data-cursor
-                className="clip-chamfer btn-hazard inline-flex items-center gap-2 bg-surface px-6 py-3.5 font-mono text-[0.78rem] font-semibold uppercase tracking-[0.16em] text-ink transition-colors duration-300 hover:bg-line"
+                className="clip-chamfer btn-hazard inline-flex items-center gap-2 btn-secondary px-6 py-3.5 font-mono text-[0.78rem] font-semibold uppercase tracking-[0.16em]"
               >
                 Get in touch
               </a>

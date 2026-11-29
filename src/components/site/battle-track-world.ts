@@ -6,6 +6,7 @@ import {
   ClampToEdgeWrapping,
   Color,
   CylinderGeometry,
+  NearestFilter,
   DoubleSide,
   FogExp2,
   Group,
@@ -24,7 +25,7 @@ import {
   Scene,
 } from 'three'
 import type { BufferGeometry, Material, Texture } from 'three'
-import { CLEAN_LAYER } from './battle-post-processing'
+import { FINISH_Z } from './battle-shot-director'
 
 /**
  * The back straight at Yas Marina after dark, as much of it as the shot ever sees: dark glossy tarmac, LED-lit barriers,
@@ -184,6 +185,44 @@ function glowTexture(): CanvasTexture {
   return texture
 }
 
+/** The painted finish stripe: 12 x 2 chequers, black and white. */
+function chequerTexture(): CanvasTexture {
+  const texture = paint(240, 40, (ctx) => {
+    for (let row = 0; row < 2; row++) {
+      for (let col = 0; col < 12; col++) {
+        ctx.fillStyle = (row + col) % 2 ? '#e9ecf2' : '#07080b'
+        ctx.fillRect(col * 20, row * 20, 20, 20)
+      }
+    }
+  })
+  texture.wrapS = texture.wrapT = ClampToEdgeWrapping
+  texture.magFilter = NearestFilter
+  return texture
+}
+
+/** The board on the finish gantry: white lettering between chequered ends on a dark panel. */
+function finishBoardTexture(): CanvasTexture {
+  const texture = paint(512, 96, (ctx) => {
+    ctx.fillStyle = '#07080c'
+    ctx.fillRect(0, 0, 512, 96)
+    for (let i = 0; i < 6; i++) {
+      for (const x of [0, 512 - 48]) {
+        for (let j = 0; j < 2; j++) {
+          ctx.fillStyle = (i + j) % 2 ? '#e9ecf2' : '#07080b'
+          ctx.fillRect(x + j * 24, i * 16, 24, 16)
+        }
+      }
+    }
+    ctx.fillStyle = '#f2f4f8'
+    ctx.font = '700 58px "Arial Narrow", Arial, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('FINISH', 256, 52)
+  })
+  texture.wrapS = texture.wrapT = ClampToEdgeWrapping
+  return texture
+}
+
 const DUSK_SKY = /* glsl */ `
 varying vec3 vDir;
 void main() {
@@ -241,8 +280,32 @@ export function buildTrackWorld(scene: Scene, anisotropy: number): TrackWorld {
   )
   road.rotation.x = -Math.PI / 2
   road.receiveShadow = true
-  // the glitch layer leaves the tarmac alone
-  road.layers.enable(CLEAN_LAYER)
+
+  // the finish: a chequered stripe across the tarmac, a gantry over it with a lit FINISH board, a timing post each side
+  const stripe = add(
+    new Mesh(
+      geo(new PlaneGeometry(HALF_WIDTH * 2, 1)),
+      track(new MeshBasicMaterial({ map: tex(chequerTexture()), color: new Color(0.8, 0.8, 0.85), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
+    ),
+    0,
+    0.012,
+    FINISH_Z,
+  )
+  stripe.rotation.x = -Math.PI / 2
+  const steel = track(new MeshStandardMaterial({ color: 0x14171e, roughness: 0.55, metalness: 0.6 }))
+  const lamp = track(new MeshBasicMaterial({ color: new Color(2.2, 2.3, 2.6) }))
+  const GANTRY_X = HALF_WIDTH + 1.2
+  const BEAM_Y = 5
+  for (const side of [-1, 1]) {
+    add(new Mesh(geo(new BoxGeometry(0.4, BEAM_Y + 0.3, 0.4)), steel), side * GANTRY_X, (BEAM_Y + 0.3) / 2, FINISH_Z)
+    // timing post at the edge of the tarmac, with a light on top
+    add(new Mesh(geo(new BoxGeometry(0.16, 1.1, 0.16)), steel), side * (HALF_WIDTH + 0.45), 0.55, FINISH_Z)
+    add(new Mesh(geo(new BoxGeometry(0.2, 0.08, 0.2)), lamp), side * (HALF_WIDTH + 0.45), 1.14, FINISH_Z)
+  }
+  add(new Mesh(geo(new BoxGeometry(GANTRY_X * 2 + 0.4, 0.5, 0.5)), steel), 0, BEAM_Y + 0.3, FINISH_Z)
+  add(new Mesh(geo(new BoxGeometry(GANTRY_X * 2 - 0.4, 0.05, 0.08)), lamp), 0, BEAM_Y + 0.02, FINISH_Z)
+  const finishBoardMaterial = track(new MeshBasicMaterial({ map: tex(finishBoardTexture()), color: new Color(1.3, 1.3, 1.35), side: DoubleSide }))
+  add(new Mesh(geo(new PlaneGeometry(5.4, 1.01)), finishBoardMaterial), 0, BEAM_Y - 0.46, FINISH_Z)
 
   // run-off either side
   for (const side of [-1, 1]) {

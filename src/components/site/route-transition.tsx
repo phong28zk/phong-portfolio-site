@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import { useRouter } from '@tanstack/react-router'
 import { driver } from '../../content/driver'
+import { RaceNumber28 } from './race-number-28'
 import type { CarScene } from './rb22-transition-scene'
 import { INTRO_END_EVENT } from './race-start-intro'
 import { createPitEngineSound } from './pit-engine-sound'
@@ -10,13 +11,14 @@ import { LAUNCH_AT, REV_AT, SWAP_AT, SWAP_LEN, getPitStopSettings, pickCompound,
 import { TYRE_COMPOUND_INFO } from './tyre-compound'
 import { refreshWeather } from './tyre-weather'
 
-// Convex hull of the TNP28 logo alpha, normalised to its 1079×238 box (0..1).
+// Convex hull of the TNP28 logo (public/media/tnp28-logo.svg), normalised to its viewBox (0..1); aspect = height / width.
+// Both come from `npm run build:brand`.
 // A convex polygon is the one shape that, scaled from an interior point, clears
 // the whole viewport — letterforms / the raw logo strokes never can (their
 // counters, the open letter bottoms and the screen corners stay filled and only
 // magnify with scale). This hull is the logo's "zone": an angular slanted banner
 // that reads as the brand silhouette and swallows the screen cleanly.
-const LOGO_ASPECT = 238 / 1079
+const LOGO_ASPECT = 120 / 537.23
 // The car is the live RB22 (src/components/site/rb22-transition-scene.ts). Until it has
 // loaded, or when WebGL is unavailable, the LED-grid render baked by
 // scripts/build-dot-matrix.mjs (transparent WebP, 1714x918) stands in for it.
@@ -40,9 +42,7 @@ const CAR_REST_Y_VH = 8
 const TYRE_PUFFS = 30
 
 const LOGO_HULL: ReadonlyArray<readonly [number, number]> = [
-  [0, 0.2059], [0.0046, 0.1807], [0.0371, 0.0084], [0.0389, 0],
-  [0.7071, 0], [0.9805, 0.416], [0.9991, 0.5462], [0.9296, 0.9244],
-  [0.9184, 0.9832], [0.9166, 0.9916], [0.9129, 0.9958], [0.0315, 0.9958],
+  [0.0016, 0.0833], [0.6351, 0], [1, 0], [0.871, 1], [0.5062, 1], [0.0491, 0.9167], [0.0016, 0.221],
 ]
 
 /**
@@ -71,7 +71,7 @@ const LOGO_HULL: ReadonlyArray<readonly [number, number]> = [
 export function RouteTransition() {
   const router = useRouter()
   const panelRef = useRef<HTMLDivElement>(null)
-  const numberRef = useRef<HTMLSpanElement>(null)
+  const numberRef = useRef<HTMLDivElement>(null)
   const carRef = useRef<HTMLDivElement>(null)
   const carCanvasRef = useRef<HTMLCanvasElement>(null)
   const carImgRef = useRef<HTMLImageElement>(null)
@@ -455,7 +455,6 @@ export function RouteTransition() {
       style={{ zIndex: 'var(--z-transition)', opacity: 0 }}
     >
       {/* frame decor */}
-      <div aria-hidden className="bg-telemetry-grid absolute inset-0 opacity-25" />
       <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-accent" />
       <span aria-hidden className="absolute left-8 top-8 h-12 w-12 border-l border-t border-accent/70" />
       <span aria-hidden className="absolute bottom-8 right-8 h-12 w-12 border-b border-r border-accent/70" />
@@ -511,13 +510,9 @@ export function RouteTransition() {
       </div>
 
       {/* No.28 — back layer, rises from below, overlapped by the car */}
-      <span
-        ref={numberRef}
-        className="font-signature text-[clamp(7rem,24vw,16rem)] leading-none tracking-[0.02em] text-accent drop-shadow-[0_0_44px_rgba(238,179,0,0.45)]"
-        style={{ zIndex: 2 }}
-      >
-        {driver.number}
-      </span>
+      <div ref={numberRef} style={{ zIndex: 2 }}>
+        <RaceNumber28 variant="sticker" className="h-auto w-[clamp(15rem,50vw,34rem)]" />
+      </div>
 
       {/* tyre smoke — puffs placed by the timeline on the rear contact patches. The layer is above the 28 but below the
           car (z-index 3, painted after the number), so the car body and tyres cut the smoke off where they are in front of it,
@@ -613,7 +608,7 @@ export function RouteTransition() {
                 <rect x="0" y="0" width={w} height={h} fill="#fff" />
                 {/* detailed TNP28 strokes → transparent windows (brand read on the beat) */}
                 <image
-                  href="/media/tnp28-logo-black.png"
+                  href="/media/tnp28-logo-black.svg"
                   x={x0}
                   y={y0}
                   width={bw}
@@ -628,7 +623,7 @@ export function RouteTransition() {
             {/* solid black TNP28 on top for the readable beat, then hidden */}
             <image
               ref={solidLogoRef}
-              href="/media/tnp28-logo-black.png"
+              href="/media/tnp28-logo-black.svg"
               x={x0}
               y={y0}
               width={bw}

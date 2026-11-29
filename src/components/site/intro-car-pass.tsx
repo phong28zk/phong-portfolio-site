@@ -1,9 +1,10 @@
 import gsap from 'gsap'
 import type { BattleScene } from './straight-battle-scene'
+import { FINISH_DELTA_LABEL } from './battle-shot-director'
 import { createEngineSound } from './intro-engine-sound'
 import type { EngineSound } from './intro-engine-sound'
 
-// After the lights go out the screen shows a night-time TV shot of two cars through a corner (corner-battle-scene.ts).
+// After the lights go out the screen shows a night-time photo finish, two cars crossing the line in slow motion (straight-battle-scene.ts).
 // If WebGL is unavailable, the models are slow to arrive or the visitor asked to save data, the baked LED-grid render of
 // the RB22 crosses the screen instead.
 const CAR_SRC = '/media/dot-matrix/rb22-dot-matrix-alpha.webp'
@@ -16,11 +17,19 @@ export const CAR_WAIT_MS = 3000
 const FROM = { x: 90, y: -35, scale: 0.85 }
 const TO = { x: -98, y: 58, scale: 1.2 }
 
-/** Markup for the car layer: the live corner shot (a full-screen canvas) and the poster fallback above the dark screen. */
+/** Markup for the car layer: the live photo finish (a full-screen canvas), its timing overlay, and the poster fallback above the dark screen. */
 export function IntroCarLayer() {
   return (
     <>
       <div data-intro-battle aria-hidden className="pointer-events-none absolute inset-0" style={{ zIndex: 5, opacity: 0, visibility: 'hidden' }} />
+      <span
+        data-intro-delta
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 bottom-[16%] text-center font-mono text-[clamp(0.9rem,2.6vw,1.5rem)] tracking-[0.12em] text-accent"
+        style={{ zIndex: 6, opacity: 0, visibility: 'hidden' }}
+      >
+        {FINISH_DELTA_LABEL}
+      </span>
       <div
         data-intro-car
         aria-hidden
@@ -64,6 +73,7 @@ export function createIntroCarPass(root: HTMLElement): IntroCarPass {
   const canvas = document.createElement('canvas')
   canvas.className = 'absolute inset-0 h-full w-full'
   stage.appendChild(canvas)
+  const delta = root.querySelector<HTMLElement>('[data-intro-delta]')!
   const poster = root.querySelector<HTMLImageElement>('[data-intro-poster]')!
   const sound = createEngineSound()
   const saveData = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData)
@@ -105,6 +115,8 @@ export function createIntroCarPass(root: HTMLElement): IntroCarPass {
           }, at)
           .to(stage, { opacity: 1, duration: 0.3, ease: 'power1.out' }, at)
           .to(shot.drive, { progress: 1, duration: battleSeconds, ease: 'none' }, at)
+          // the photo-finish margin, over the fade at the end
+          .to(delta, { autoAlpha: 1, duration: 0.1, ease: 'none' }, at + battleSeconds - 0.3)
         return battleSeconds
       }
       tl.set(wrap, { autoAlpha: 1, x: `${FROM.x}vw`, y: `${FROM.y}vh`, scale: FROM.scale }, at)
@@ -122,7 +134,7 @@ export function createIntroCarPass(root: HTMLElement): IntroCarPass {
       disposed = true
       window.removeEventListener('resize', onResize)
       gsap.ticker.remove(tick)
-      gsap.killTweensOf([wrap, stage])
+      gsap.killTweensOf([wrap, stage, delta])
       if (scene) gsap.killTweensOf(scene.drive)
       sound.stop()
       scene?.dispose()

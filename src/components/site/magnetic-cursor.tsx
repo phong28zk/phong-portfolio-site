@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
+import { RaceNumber28 } from './race-number-28'
 
 /**
- * Racing-number cursor: the No. 28 in the slanted Red Bull sticker style (red digits, white border)
+ * Racing-number cursor: the No. 28 sticker (red digits, white border)
  * that eases toward the pointer and swells over
  * interactive elements ([data-cursor], a, button). Renders invisibly until it
  * confirms a fine pointer with motion allowed, so touch/headless never show a
@@ -101,22 +102,9 @@ export function MagneticCursor() {
       className="pointer-events-none fixed inset-0 transition-opacity duration-300"
       style={{ zIndex: 'var(--z-cursor)', opacity: active ? 1 : 0 }}
     >
-      {/* No. 28 sticker: each digit is a thick stroke drawn twice, a wide white one under the red one for the
-          border, then skewed into the slanted racing-number style. */}
-      <div ref={numberRef} className="fixed left-0 top-0 h-9 w-[58px] drop-shadow-[0_2px_6px_rgba(0,0,0,0.55)]">
-        <svg viewBox="0 0 80 52" className="h-full w-full overflow-visible" fill="none" strokeLinecap="butt">
-          <g transform="translate(10 0) skewX(-12)">
-            {[
-              { stroke: '#fff', width: 11.5, join: 'round' as const },
-              { stroke: 'var(--color-rb-red)', width: 6.5, join: 'miter' as const },
-            ].map(({ stroke, width, join }) => (
-              <g key={stroke} stroke={stroke} strokeWidth={width} strokeLinejoin={join}>
-                <path d="M8 10H28V26H8V42H30" />
-                <path d="M44 10H64V42H44Z M44 26H64" />
-              </g>
-            ))}
-          </g>
-        </svg>
+      {/* No. 28 sticker: the image-3 race number, red digits with a white border. */}
+      <div ref={numberRef} className="fixed left-0 top-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.55)]">
+        <RaceNumber28 variant="sticker" className="h-9 w-auto" />
       </div>
       {/* Brand chip: a light, padded backdrop so logos with any background read
           well, ringed in accent to stay on-system. Always rendered and toggled

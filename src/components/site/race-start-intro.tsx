@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
+import { RaceNumber28 } from './race-number-28'
 import { CAR_WAIT_MS, createIntroCarPass, IntroCarLayer } from './intro-car-pass'
 import type { IntroCarPass } from './intro-car-pass'
 
@@ -9,10 +10,9 @@ const LIGHT_STEP = 0.75
 const ROWS = [0, 1]
 
 // LED-mesh dot texture for the lamp faces (the F1 light-panel look).
-const MESH_OFF =
-  'radial-gradient(circle, rgba(0,0,0,0.62) 1.1px, transparent 1.5px)'
-const MESH_ON =
-  'radial-gradient(circle, rgba(120,0,0,0.65) 1.1px, transparent 1.5px)'
+const MESH_OFF = 'radial-gradient(circle, rgba(6,23,61,0.7) 1.1px, transparent 1.5px)'
+const MESH_ON = 'radial-gradient(circle, rgba(120,0,0,0.65) 1.1px, transparent 1.5px)'
+const HAIRLINE = '1px solid rgba(255,255,255,0.62)'
 
 /** sessionStorage flag set once the intro has run; clearing it and reloading plays the intro again (see `/pit-lab`). */
 export const INTRO_PLAYED_KEY = 'rs-played'
@@ -40,11 +40,11 @@ function markIntroPlayed() {
 
 /**
  * Cinematic F1 race-start intro, shown once per session on first load. Five
- * black light pods (two LED lamps each) illuminate red one column at a time at
- * a deliberate 0.75s cadence, hold, then all go out together — the
- * "it's lights out and away we go" moment. The screen drops dark, the live RB22
- * (with its engine sound) crosses it at speed without stopping, and the
- * curtain then lifts to reveal the site. The 3D car loads while the lights run.
+ * drafted light pods (two LED lamps each) on the blueprint sheet illuminate red
+ * one column at a time at a deliberate 0.75s cadence, hold, then all go out
+ * together. The sheet wipes to deep blue, the live photo finish (two cars, slow
+ * motion, with engine sound) plays, and the curtain then lifts to reveal the
+ * site. The 3D scene loads while the lights run.
  * Skippable by click. No-op under reduced motion / replay.
  */
 export function RaceStartIntro() {
@@ -116,10 +116,10 @@ export function RaceStartIntro() {
     tl.addLabel('out', '+=0.95')
       .to(lamps, { autoAlpha: 0, duration: 0.12, ease: 'power2.out' }, 'out')
       .to(go, { autoAlpha: 1, scale: 1, y: 0, duration: 0.46, ease: 'back.out(1.7)' }, 'out+=0.04')
-      // a beat on the line, then the whole screen drops dark
+      // a beat on the line, then the sheet wipes to deep blue
       .to([gantry, go, skipHint], { scale: 1.08, autoAlpha: 0, duration: 0.35, ease: 'power2.in' }, 'out+=0.55')
       .to(dark, { autoAlpha: 1, duration: 0.35, ease: 'power2.in' }, 'out+=0.55')
-      // hold in the dark only if the shot is not ready yet (capped; the poster crosses instead if it never comes). Then the
+      // hold on the blue only if the shot is not ready yet (capped; the poster crosses instead if it never comes). Then the
       // pass is added to the timeline from here, as its length depends on which of the two is shown.
       .add(() => {
         tl.pause()
@@ -127,7 +127,7 @@ export function RaceStartIntro() {
           if (killed) return
           const at = tl.time() + 0.05
           const seconds = carPass.addTo(tl, at)
-          // the cars are leaving the frame: lift the curtain as they clear
+          // the photo finish has faded to black: lift the curtain
           tl.to(root, { yPercent: -100, duration: 0.7, ease: 'expo.inOut' }, at + seconds - 0.1)
           tl.resume()
         })
@@ -157,39 +157,32 @@ export function RaceStartIntro() {
       className="fixed inset-0 flex cursor-pointer flex-col items-center justify-center gap-12 overflow-hidden bg-bg"
       style={{ zIndex: 90 }}
     >
-      {/* cinematic light + vignette */}
-      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse 60% 52% at 50% 40%, color-mix(in oklab, var(--color-accent) 7%, transparent), transparent 70%)' }} />
-      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse at center, transparent 42%, rgba(0,0,0,0.78) 100%)' }} />
+      {/* blueprint sheet: paper grid, frame, title block */}
+      <div aria-hidden className="bg-blueprint-paper pointer-events-none absolute inset-0" />
+      <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: 'radial-gradient(ellipse at center, transparent 50%, rgba(3,12,32,0.6) 100%)' }} />
+      <div aria-hidden className="pointer-events-none absolute inset-3 border border-line-strong sm:inset-5" />
       <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-accent" />
+      <span aria-hidden className="pointer-events-none absolute right-6 top-6 z-[2] font-mono text-[0.6rem] uppercase tracking-[0.14em] text-muted/80 sm:right-9 sm:top-9">
+        DWG TNP-28 &middot; RACE START &middot; T-5
+      </span>
 
-      {/* the gantry: brand panel + connecting bar + five light pods */}
+      {/* the gantry: brand plate + connecting bar + five light pods */}
       <div data-gantry className="relative z-[2] flex flex-col items-center will-change-transform">
-        {/* top panel — the No.28, in the F1-logo position */}
-        <div
-          className="mb-5 rounded-md px-9 py-2.5"
-          style={{ background: 'linear-gradient(180deg,#101013,#050506)', boxShadow: '0 8px 22px rgba(0,0,0,0.55)', border: '1px solid rgba(255,255,255,0.06)' }}
-        >
-          <span className="font-signature text-3xl leading-none tracking-[0.06em] text-accent drop-shadow-[0_0_18px_rgba(238,179,0,0.5)] sm:text-4xl">28</span>
+        {/* top panel: the No.28, in the F1-logo position */}
+        <div className="mb-5">
+          <RaceNumber28 variant="plate" className="h-12 w-auto sm:h-14" />
         </div>
 
         <div className="relative flex items-start gap-3 sm:gap-5">
           {/* connecting gantry bar behind the pods */}
-          <div aria-hidden className="absolute inset-x-2 top-[14%] h-2 rounded-full" style={{ background: 'linear-gradient(180deg,#3a3a3e,#0c0c0e)', boxShadow: '0 3px 6px rgba(0,0,0,0.6)' }} />
+          <div aria-hidden className="absolute inset-x-2 top-[14%] h-2 rounded-full" style={{ background: 'var(--color-deep)', border: HAIRLINE }} />
           {COLUMNS.map((c) => (
-            <div
-              key={c}
-              className="relative flex flex-col gap-2.5 rounded-lg p-2 sm:p-2.5"
-              style={{ background: 'linear-gradient(180deg,#1b1b1e,#060607)', boxShadow: '0 12px 26px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.05)' }}
-            >
+            <div key={c} className="relative flex flex-col gap-2.5 rounded-lg p-2 sm:p-2.5" style={{ background: 'var(--color-deep)', border: HAIRLINE }}>
               {ROWS.map((r) => (
-                <span
-                  key={r}
-                  className="relative grid h-11 w-11 place-items-center rounded-full ring-1 ring-black/80 sm:h-14 sm:w-14"
-                  style={{ background: 'radial-gradient(circle at 50% 34%, #343438, #0b0b0c 72%)', boxShadow: 'inset 0 2px 4px rgba(255,255,255,0.12), inset 0 -3px 7px rgba(0,0,0,0.85)' }}
-                >
+                <span key={r} className="relative grid h-11 w-11 place-items-center rounded-full sm:h-14 sm:w-14" style={{ background: 'var(--color-bg)', border: HAIRLINE }}>
                   {/* off LED face */}
-                  <span className="absolute inset-[3px] rounded-full" style={{ background: '#161617', backgroundImage: MESH_OFF, backgroundSize: '5px 5px' }} />
-                  {/* lit (red) LED face */}
+                  <span className="absolute inset-[3px] rounded-full" style={{ background: '#0a1d48', backgroundImage: MESH_OFF, backgroundSize: '5px 5px' }} />
+                  {/* lit (red) LED face: the one saturated colour on the sheet */}
                   <span
                     data-on
                     data-col={c}
@@ -201,20 +194,27 @@ export function RaceStartIntro() {
             </div>
           ))}
         </div>
+
+        {/* dimension line across the pods */}
+        <div aria-hidden className="mt-4 flex w-full items-center gap-2 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-muted">
+          <span className="h-3 w-px bg-line-strong" />
+          <span className="h-px flex-1 bg-line-strong" />
+          <span>5 &times; 2 LED &middot; pitch 64</span>
+          <span className="h-px flex-1 bg-line-strong" />
+          <span className="h-3 w-px bg-line-strong" />
+        </div>
       </div>
 
       {/* the line — appears as the lights go out */}
       <div data-go className="relative z-[2] flex flex-col items-center gap-2 text-center opacity-0 will-change-transform">
-        <span className="font-signature text-[clamp(2.2rem,8.5vw,5.5rem)] uppercase leading-none tracking-[0.02em] text-accent drop-shadow-[0_0_34px_rgba(238,179,0,0.55)]">
+        <span className="font-signature text-[clamp(2.4rem,9.4vw,6rem)] uppercase leading-none tracking-[-0.01em] text-accent">
           It&rsquo;s Lights Out
         </span>
-        <span className="font-mono text-[clamp(0.72rem,2.2vw,1.1rem)] uppercase tracking-[0.44em] text-silver">
-          and away we go
-        </span>
+        <span className="font-mono text-[clamp(0.8rem,2.4vw,1.2rem)] tracking-[0.08em] text-silver">{'// and away we go'}</span>
       </div>
 
-      {/* the screen goes dark after the lights, then the car crosses it */}
-      <div data-dark aria-hidden className="pointer-events-none absolute inset-0 opacity-0" style={{ background: '#010208', zIndex: 3 }} />
+      {/* the sheet wipes to deep blue after the lights, then the photo finish plays */}
+      <div data-dark aria-hidden className="pointer-events-none absolute inset-0 opacity-0" style={{ background: 'var(--color-deep)', zIndex: 3 }} />
       <IntroCarLayer />
 
       <span data-skip-hint aria-hidden className="absolute bottom-8 z-[2] font-mono text-[0.6rem] uppercase tracking-[0.3em] text-muted">

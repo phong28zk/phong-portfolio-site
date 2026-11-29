@@ -22,16 +22,15 @@ import {
 import type { Material, Object3D, Texture } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { BATTLE_SECONDS, CAR_SPEED, carPoses, carTime, frameAt, glitchAt, soundAt, stutterTime } from './battle-shot-director'
-import { CLEAN_LAYER, createBattlePost } from './battle-post-processing'
-import { bottomingAt, createSparks } from './battle-sparks'
+import { BATTLE_SECONDS, CAR_SPEED, carPoses, carTime, frameAt, makeCarPoses, makeShotFrame, playbackRate, soundAt } from './battle-shot-director'
+import { createBattlePost } from './battle-post-processing'
 import { buildTrackWorld } from './battle-track-world'
 
 export { BATTLE_SECONDS }
 
 /**
- * Two cars on the back straight at Yas Marina, cut like a rivalry highlight (battle-shot-director.ts): Hamilton's W11 and
- * Verstappen's RB16B, four shots with glitch cuts, a speed ramp, sparks, drawn live for the race-start intro.
+ * Two cars finishing a lap at Yas Marina (battle-shot-director.ts): Hamilton's W11 and Verstappen's RB16B, a head-on shot
+ * and a side-on one at the line, slowing into slow motion, drawn live for the race-start intro.
  *
  * The picture is a function of `drive.progress` (0..1), so the intro timeline can run, scrub or skip it. Only the wheels
  * keep a little state: they spin with the time passed to `render`.
@@ -122,7 +121,6 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
       const mesh = o as Mesh
       if (!mesh.isMesh) return
       mesh.castShadow = true
-      mesh.layers.enable(CLEAN_LAYER)
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
         for (const value of Object.values(material)) {
           const texture = value as Texture | null
@@ -147,9 +145,6 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
     await yieldToPage()
   }
 
-  const sparks = createSparks(150, CAR_SPEED)
-  scene.add(sparks.group)
-
   // Cool key from above and behind and a low orange kicker from the front. (A cyan rim light was dropped: on the tarmac it left a blown glint.)
   const hemisphere = new HemisphereLight(0x5a7fc0, 0x04060b, 0.45)
   const key = new DirectionalLight(0xdce8ff, 1.9)
@@ -170,30 +165,27 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
     await yieldToPage()
   }
 
+  // Reused every frame: the render loop allocates nothing.
+  const poses = makeCarPoses()
+  const shot = makeShotFrame()
   const pair = new Vector3()
-  const lookTarget = new Vector3()
-  const sparkOrigin = (car: number, time: number, out: Vector3) => {
-    const poses = carPoses(carTime(time))
-    const pose = car === 0 ? poses.rb16b : poses.w11
-    return out.set(pose.x, 0, pose.z - 1.5)
-  }
+  const focusPoint = new Vector3()
+  let rate = 1
 
-  const frame = (): { t: number; focus: number; blur: ReturnType<typeof frameAt>['blur'] } => {
+  const frame = () => {
     const t = MathUtils.clamp(drive.progress, 0, 1) * BATTLE_SECONDS
-    const shown = stutterTime(t)
-    const poses = carPoses(carTime(shown))
+    rate = playbackRate(t)
+    carPoses(carTime(t), poses)
     for (const car of cars) {
       const pose = poses[car.which]
-      // the car is alive: a hum of vibration through the chassis and a hint of roll as it moves across the track
+      // the car is alive: a hum of vibration through the chassis and a hint of roll
       const index = car.which === 'w11' ? 0 : 1
-      // when the plank bottoms out the chassis hops a little on the road
-      const grind = bottomingAt(car.which === 'w11' ? 1 : 0, shown)
-      car.group.position.set(pose.x, 0.004 * Math.sin(shown * 210 + index * 2) + 0.01 * grind * (0.5 + 0.5 * Math.sin(shown * 95 + index)), pose.z)
-      car.group.rotation.set(0, pose.yaw, 0.01 * Math.sin(shown * 33 + index), 'YXZ')
+      car.group.position.set(pose.x, 0.004 * Math.sin(t * 210 + index * 2), pose.z)
+      car.group.rotation.set(0, pose.yaw, 0.01 * Math.sin(t * 33 + index), 'YXZ')
     }
     pair.set((poses.w11.x + poses.rb16b.x) / 2, 0, (poses.w11.z + poses.rb16b.z) / 2)
 
-    const shot = frameAt(shown)
+    frameAt(t, shot)
     camera.position.copy(shot.position)
     camera.up.set(0, 1, 0)
     camera.lookAt(shot.lookAt)
@@ -203,14 +195,11 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
     world.follow(camera.position.x, camera.position.y, camera.position.z)
 
     // the lights ride along with the pair
-    lookTarget.copy(pair)
     key.position.set(pair.x - 9, 20, pair.z - 8)
-    key.target.position.copy(lookTarget)
+    key.target.position.copy(pair)
     kicker.position.set(pair.x - 12, 2.5, pair.z + 26)
-    kicker.target.position.copy(lookTarget)
-
-    sparks.update(shown, sparkOrigin)
-    return { t, focus: camera.position.distanceTo(lookTarget.set(pair.x, 0.5, pair.z)), blur: shot.blur }
+    kicker.target.position.copy(pair)
+    return t
   }
 
   const resize = () => {
@@ -224,8 +213,9 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
     post.resize(renderer.domElement.width, renderer.domElement.height)
   }
   const draw = () => {
-    const { t, focus, blur } = frame()
-    post.render(scene, camera, { time: t, focus, blur, ...glitchAt(t) })
+    const t = frame()
+    const focus = camera.position.distanceTo(focusPoint.set(pair.x, 0.5, pair.z))
+    post.render(scene, camera, { time: t, focus, blur: shot.blur, fade: shot.fade, bars: shot.bars })
   }
   resize()
   draw()
@@ -239,13 +229,13 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
     render(dt) {
       // Forward rolling: the top of the wheel moves toward +Z, the way the car faces. What is drawn is capped so a fast
       // wheel never strobes backwards.
-      const step = Math.min(Math.min(CAR_SPEED / WHEEL_RADIUS, MAX_VISIBLE_SPIN) * dt, MAX_WHEEL_STEP)
+      // wheel as drawn: it turns with the car's speed, so slow motion slows the wheels too.
+      const step = Math.min(Math.min(CAR_SPEED / WHEEL_RADIUS, MAX_VISIBLE_SPIN) * rate * dt, MAX_WHEEL_STEP)
       for (const car of cars) for (const wheel of car.wheels) wheel.rotation.x += step
       draw()
     },
     dispose() {
       world.dispose()
-      sparks.dispose()
       tailLight.dispose()
       for (const car of cars) {
         car.group.traverse((o) => {

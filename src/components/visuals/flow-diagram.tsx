@@ -86,12 +86,12 @@ export function FlowDiagram({ data }: { data: FlowDiagramData }) {
         <desc id={`${uid}-d`}>{description}</desc>
         <defs>
           <marker id={`${uid}-arrow`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            <path d="M0,1 L9,5 L0,9 Z" fill="var(--color-accent-dim)" />
+            <path d="M0,1 L9,5 L0,9 Z" fill="var(--color-accent)" />
           </marker>
         </defs>
 
         {edges.map((e) => (
-          <path key={`${e.from}-${e.to}`} d={e.d} fill="none" stroke="var(--color-accent-dim)" strokeWidth={1.5} markerEnd={`url(#${uid}-arrow)`} />
+          <path key={`${e.from}-${e.to}`} d={e.d} fill="none" stroke="var(--color-accent)" strokeWidth={1.5} markerEnd={`url(#${uid}-arrow)`} />
         ))}
 
         {edges.map(

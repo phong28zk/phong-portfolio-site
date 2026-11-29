@@ -12,7 +12,7 @@ export function QualiDuelCard() {
       rel="noreferrer"
       data-cursor
       data-reveal
-      className="group mt-8 grid gap-6 border border-line/70 p-8 transition-colors duration-300 hover:border-accent-dim sm:grid-cols-[1.2fr_1fr] sm:p-12"
+      className="group mt-8 grid gap-6 border border-line/70 p-8 transition-colors duration-300 hover:border-accent sm:grid-cols-[1.2fr_1fr] sm:p-12"
     >
       <div className="flex flex-col justify-between gap-6">
         <div>

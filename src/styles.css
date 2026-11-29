@@ -1,48 +1,54 @@
 /* Font faces first (CSS @import must precede other rules) */
 @import '@fontsource-variable/archivo';
 @import '@fontsource-variable/mona-sans';
-@import '@fontsource/geist-mono';
+@import '@fontsource-variable/google-sans-code';
 @import 'tailwindcss';
 
+/* D-DIN (Datto, SIL OFL; see public/fonts/D-DIN-OFL.txt): the signature face. */
 @font-face {
-  font-family: 'SBB Papaya';
-  src: url('/fonts/sbb-papaya.otf') format('opentype');
+  font-family: 'D-DIN';
+  src: url('/fonts/D-DIN-Bold.otf') format('opentype');
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'D-DIN Condensed';
+  src: url('/fonts/D-DINCondensed-Bold.otf') format('opentype');
+  font-weight: 700;
   font-display: swap;
 }
 
 /*
-  Red Bull RB22-inspired developer portfolio identity.
-  Tokens mirror DESIGN.md. Gold is the accent + large type only, never small
-  body copy; red is for fills and large shapes. Surfaces are deep navy so the
-  gold carries the brand and the red stays a rare second voice.
+  Blueprint identity: Red Bull yellow/red on blueprint-blue paper.
+  Tokens mirror DESIGN.md. Yellow is the accent (active state, highlights);
+  red is for the No.28, hazards and rare fills.
 */
 @theme {
-  --color-bg: oklch(0.15 0.045 265); /* #040A1E */
-  --color-bg-2: oklch(0.185 0.05 265); /* #081129 */
-  --color-surface: oklch(0.23 0.055 265); /* #101B37 */
-  --color-line: oklch(0.33 0.06 265); /* #263454 */
+  --color-bg: #2a5aa8; /* blueprint paper (lighter, owner 2026-11-29) */
+  --color-bg-2: #2f62b2; /* raised sheet */
+  --color-surface: #3569ba; /* hover sheet */
+  --color-line: rgba(255, 255, 255, 0.26); /* minor grid, hairlines */
+  --color-line-strong: rgba(255, 255, 255, 0.5); /* major grid, frames */
+  --color-deep: #06173d; /* diagonal dark field, footer, intro dark */
 
-  --color-ink: oklch(0.97 0.008 265); /* #F2F5FB */
-  --color-muted: oklch(0.76 0.03 265); /* #A8B1C5 */
-  --color-silver: oklch(0.84 0.02 265); /* #C4CBD8 */
+  --color-ink: #f4f7ff;
+  --color-muted: #c9d4ee;
+  --color-silver: #d7dff2;
 
-  /* RB22 gold — accent + large type only. */
-  --color-accent: oklch(0.8 0.15 85);
-  --color-accent-hi: oklch(0.86 0.15 90); /* #F7CC4B */
-  --color-accent-dim: oklch(0.58 0.12 80); /* #9F7100 */
-  /* RB22 red — fills and large shapes only (4.1:1 on --color-bg). */
-  --color-rb-red: oklch(0.58 0.23 27); /* #E3121E */
+  --color-accent: #ffc906; /* Red Bull yellow */
+  --color-accent-hi: #ffd84a;
+  --color-rb-red: #db0a40;
 
-  --color-pit: oklch(0.94 0.01 265);
-  --color-ink-pit: oklch(0.18 0.04 265);
+  /* Light blueprint sheet (OFF TRACK profile section). */
+  --color-pit: #e6edfb;
+  --color-ink-pit: #0b2a66;
 
   --font-display: 'Archivo Variable', system-ui, sans-serif;
   --font-sans: 'Mona Sans Variable', system-ui, sans-serif;
-  --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', monospace;
-  /* SBB Papaya: the stylized signature face. Reserved for oversized, short
-     statement titles (hero name, page H1 section words, the 28 livery glyph) —
-     never long phrases or body, where its angular forms hurt legibility. */
-  --font-signature: 'SBB Papaya', 'Archivo Variable', system-ui, sans-serif;
+  --font-mono: 'Google Sans Code Variable', ui-monospace, 'SF Mono', monospace;
+  /* D-DIN Condensed Bold: the signature face for oversized, short statement
+     titles (hero name, page H1 words, menu links, the 28 glyph). */
+  --font-signature: 'D-DIN Condensed', 'D-DIN', 'Archivo Variable', system-ui, sans-serif;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
@@ -90,20 +96,11 @@
 }
 
 @layer utilities {
-  /* Outlined display text (the giant 28 plate). Solid fallback if stroke unsupported. */
-  .text-stroke {
-    color: transparent;
-    -webkit-text-stroke: 1.5px var(--color-accent-dim);
-  }
-  .text-stroke-silver {
-    color: transparent;
-    -webkit-text-stroke: 1.5px color-mix(in oklab, var(--color-silver) 35%, transparent);
-  }
   /* Angular button: two opposite corners sliced (top-left + bottom-right). */
   .clip-chamfer {
     clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
   }
-  /* Racing hazard underline (gold/red diagonal) that wipes up from the
+  /* Hazard underline (red/white diagonal) that wipes up from the
      bottom on hover/active, then keeps a continuous barber-pole march. */
   .btn-hazard {
     position: relative;
@@ -115,7 +112,7 @@
     right: 0;
     bottom: 0;
     height: 4px;
-    background-image: repeating-linear-gradient(-45deg, var(--color-accent) 0 6px, var(--color-rb-red) 6px 12px);
+    background-image: repeating-linear-gradient(-45deg, var(--color-rb-red) 0 6px, #ffffff 6px 12px);
     /* The 12px diagonal period projects to ~17px on the x/y axes (12 / sin45),
        so a 17px tile + 17px position shift loops the march seamlessly. */
     background-size: 17px 17px;
@@ -129,31 +126,53 @@
     animation: hazard-march 0.6s linear infinite;
   }
 
-  /* Diagonal pit-garage hatch for the empty side margins (industrial / F1). */
-  .gutter-hatch {
-    background-image: repeating-linear-gradient(
-      45deg,
-      color-mix(in oklab, var(--color-line) 55%, transparent) 0 1px,
-      transparent 1px 10px
-    );
+  /* Buttons: primary = white fill with blueprint-blue text; secondary = 1px
+     white outline (a chamfered clip would cut a border, so the outline is an
+     inset shadow). Combine with .clip-chamfer. */
+  .btn-primary {
+    background-color: #fff;
+    color: var(--color-bg);
+    transition: background-color 0.3s var(--ease-out-quart);
   }
-  /* Faint engineering grid behind the fold */
-  .bg-telemetry-grid {
+  .btn-primary:hover {
+    background-color: var(--color-silver);
+  }
+  .btn-secondary {
+    background-color: transparent;
+    color: #fff;
+    box-shadow: inset 0 0 0 1px #fff;
+    transition: background-color 0.3s var(--ease-out-quart);
+  }
+  .btn-secondary:hover {
+    background-color: rgb(255 255 255 / 0.12);
+  }
+
+  /* Blueprint paper: 16px minor / 64px major grid plus faint paper grain.
+     Grid strokes are kept faint (lighter than the hairline tokens) so the
+     sheet reads airy, not dense. */
+  .bg-blueprint-paper {
+    --grid-minor: rgba(255, 255, 255, 0.09);
+    --grid-major: rgba(255, 255, 255, 0.2);
+    background-color: var(--color-bg);
     background-image:
-      linear-gradient(color-mix(in oklab, var(--color-line) 55%, transparent) 1px, transparent 1px),
-      linear-gradient(90deg, color-mix(in oklab, var(--color-line) 55%, transparent) 1px, transparent 1px);
-    background-size: 64px 64px;
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E"),
+      linear-gradient(var(--grid-major) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+      linear-gradient(var(--grid-minor) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px);
+    background-size: 160px 160px, 64px 64px, 64px 64px, 16px 16px, 16px 16px;
   }
+
   /* Reveal primitive: natural state is visible; JS sets the from-state at runtime. */
   .reveal-line {
     display: inline-block;
     will-change: transform;
   }
-  /* Vertical room so the tall, angular SBB Papaya caps are never clipped by the
+  /* Vertical room so the D-DIN caps are never clipped by the
      overflow used for the line-reveal slide (tight line-height would shear them). */
   .reveal-mask {
     overflow: hidden;
-    padding-block: 0.18em;
+    padding-block: 0.06em;
   }
 }
 
@@ -181,18 +200,63 @@
   animation: status-pulse 1.8s var(--ease-out-quart) infinite;
 }
 
-/* Contour field fallback (no WebGL2): the baked loops drift slowly back and forth. */
-@keyframes contour-drift {
-  from { transform: translate3d(-1.5%, -1%, 0) scale(1.04); }
-  to { transform: translate3d(1.5%, 1%, 0) scale(1.04); }
-}
-.contour-fallback-drift {
-  animation: contour-drift 40s ease-in-out infinite alternate;
-}
-
 /* Barber-pole drift for the hazard underline. One full 17px tile per loop so
    the diagonal stripes glide continuously without any visible seam. */
 @keyframes hazard-march {
   from { background-position: 0 0; }
   to { background-position: 17px 0; }
+}
+
+/* Blueprint sheet motifs: strokes draw on once (dashoffset), then stay still.
+   --d is a per-group stagger delay set inline by the symbol library. */
+@keyframes bp-draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes bp-fade {
+  to { opacity: 1; }
+}
+.bp-sheet :is(path, line, circle, ellipse, rect, polygon, polyline) {
+  stroke-dasharray: 2400;
+  stroke-dashoffset: 2400;
+  animation: bp-draw 1.6s var(--ease-out-quart) var(--d, 0s) forwards;
+}
+.bp-sheet .bp-cl {
+  stroke-dasharray: 10 3 2 3;
+  stroke-dashoffset: 0;
+  stroke-width: 0.75;
+  opacity: 0;
+  animation: bp-fade 1.2s ease-out calc(var(--d, 0s) + 0.6s) forwards;
+}
+.bp-sheet text {
+  fill: currentColor;
+  stroke: none;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  opacity: 0;
+  animation: bp-fade 1s ease-out calc(var(--d, 0s) + 0.9s) forwards;
+}
+.bp-sheet .bp-big {
+  font-size: 22px;
+  font-weight: 700;
+}
+/* .bp-static: show a sheet fully drawn at once (the menu panel appears whole). */
+.bp-static .bp-sheet :is(path, line, circle, ellipse, rect, polygon, polyline) {
+  animation: none;
+  stroke-dashoffset: 0;
+}
+.bp-static .bp-sheet .bp-cl,
+.bp-static .bp-sheet text {
+  animation: none;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bp-sheet :is(path, line, circle, ellipse, rect, polygon, polyline) {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .bp-sheet .bp-cl,
+  .bp-sheet text {
+    animation: none;
+    opacity: 1;
+  }
 }

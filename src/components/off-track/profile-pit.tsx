@@ -7,7 +7,7 @@ export function ProfilePit() {
     <section className="bg-pit text-ink-pit">
       <div className="mx-auto max-w-7xl px-6 py-24 sm:px-10">
         <div>
-          <p data-reveal className="mb-3 font-mono text-xs uppercase tracking-[0.3em] text-accent-dim">
+          <p data-reveal className="mb-3 font-mono text-xs uppercase tracking-[0.3em] text-ink-pit/70">
             Profile // No.{driver.number}
           </p>
           <h2
@@ -26,7 +26,7 @@ export function ProfilePit() {
           <dl data-reveal className="mt-9 grid gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-4">
             {bio.facts.map((f) => (
               <div key={f.label} className="border-t border-ink-pit/20 pt-3">
-                <dt className="font-mono text-[0.6rem] uppercase tracking-[0.2em] text-accent-dim">
+                <dt className="font-mono text-[0.6rem] uppercase tracking-[0.2em] text-ink-pit/70">
                   {f.label}
                 </dt>
                 <dd className="mt-1.5 text-sm leading-snug">{f.value}</dd>

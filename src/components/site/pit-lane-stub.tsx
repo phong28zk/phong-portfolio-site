@@ -13,8 +13,7 @@ export function PitLaneStub({
   children?: React.ReactNode
 }) {
   return (
-    <main className="relative flex min-h-screen flex-col items-center justify-center bg-bg px-6 text-center">
-      <div aria-hidden className="bg-telemetry-grid pointer-events-none absolute inset-0 opacity-40 [mask-image:radial-gradient(ellipse_at_center,#000,transparent_70%)]" />
+    <main className="relative flex min-h-screen flex-col items-center justify-center px-6 text-center">
       <div className="relative z-[2] flex flex-col items-center">
         <p className="font-mono text-xs uppercase tracking-[0.3em] text-accent">{code}</p>
         <h1 className="mt-4 font-display text-[clamp(2.5rem,7vw,5rem)] font-extrabold uppercase tracking-[-0.03em] text-ink">
@@ -28,7 +27,7 @@ export function PitLaneStub({
         <Link
           to="/"
           data-cursor
-          className="mt-9 clip-chamfer btn-hazard bg-surface px-6 py-3 font-mono text-[0.72rem] uppercase tracking-[0.18em] text-ink transition-colors duration-300 hover:bg-line"
+          className="mt-9 clip-chamfer btn-hazard btn-secondary px-6 py-3 font-mono text-[0.72rem] uppercase tracking-[0.18em]"
         >
           Back home
         </Link>

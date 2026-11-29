@@ -13,7 +13,7 @@ export function ModelCredit() {
   return (
     <aside
       aria-label="Credits"
-      className="pointer-events-none fixed left-3 max-w-[min(30rem,calc(100vw-1.5rem))] rounded-sm border border-line/70 bg-bg/90 px-2.5 py-1.5 font-mono text-[0.68rem] leading-snug text-muted bottom-[max(0.75rem,env(safe-area-inset-bottom))] sm:left-4"
+      className="pointer-events-none fixed left-3 max-w-[min(30rem,calc(100vw-1.5rem))] rounded-sm border border-line-strong bg-bg px-2.5 py-1.5 font-mono text-[0.68rem] leading-snug text-muted bottom-[max(0.75rem,env(safe-area-inset-bottom))] sm:left-4"
       style={{ zIndex: 'calc(var(--z-nav) - 5)' }}
     >
       <p>

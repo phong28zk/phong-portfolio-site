@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { BrandLogo } from './brand-logo'
 import { FullscreenMenu } from './fullscreen-menu'
-import { MenuShardsIcon } from './menu-shards-icon'
+import { MenuBlueprintIcon } from './menu-blueprint-icon'
 
 function Wordmark() {
   // The TNP28 wordmark (Tran Nam Phong, No.28) is the brand mark itself.
@@ -29,9 +29,12 @@ export function SiteNav() {
       if (e.key === 'Escape') setOpen(false)
     }
     window.addEventListener('keydown', onKeyDown)
+    const trigger = menuButtonRef.current
     return () => {
       document.body.style.overflow = ''
       window.removeEventListener('keydown', onKeyDown)
+      // Closing (Escape, Close button or link) hands focus back to the trigger.
+      trigger?.focus({ preventScroll: true })
     }
   }, [open])
 
@@ -61,7 +64,7 @@ export function SiteNav() {
             className="btn-hazard group flex items-center gap-3 p-1 font-mono text-[0.72rem] uppercase tracking-[0.2em] text-muted transition-colors duration-200 hover:text-ink"
           >
             <span>Menu</span>
-            <MenuShardsIcon host={menuButtonRef} />
+            <MenuBlueprintIcon host={menuButtonRef} />
           </button>
         </nav>
       </header>

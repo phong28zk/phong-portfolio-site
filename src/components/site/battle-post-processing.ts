@@ -5,7 +5,6 @@ import {
   HalfFloatType,
   LinearFilter,
   Mesh,
-  MeshBasicMaterial,
   OrthographicCamera,
   Scene,
   ShaderMaterial,
@@ -15,20 +14,14 @@ import {
 import type { PerspectiveCamera, WebGLRenderer } from 'three'
 
 /**
- * The look of the shot, done after the scene is drawn: soft bloom and blue anamorphic streaks off every bright light,
- * depth of field and motion blur on everything that is not the cars, chromatic aberration, a teal-and-orange grade, grain,
- * vignette, letterbox bars and the glitch tearing. The scene goes into a half-float target so lights can be far brighter
- * than white before they are tone mapped, which is what makes them bloom.
+ * The look of the shot, done after the scene is drawn: soft bloom and faint anamorphic streaks off every bright light,
+ * depth of field and motion blur on everything that is not the cars, a neutral slightly cool grade, grain, vignette and
+ * letterbox bars. The scene goes into a half-float target so lights can be far brighter than white before they are tone
+ * mapped, which is what makes them bloom.
  */
-
-/** Meshes on this layer (the cars and the tarmac) stay clean: the glitch layer never touches them. */
-export const CLEAN_LAYER = 1
 
 export interface PostParams {
   time: number
-  glitch: number
-  seed: number
-  flash: number
   fade: number
   bars: number
   /** Distance from the camera to the cars, metres: what stays sharp. */
@@ -90,62 +83,32 @@ void main() {
 
 const FINAL = /* glsl */ `
 precision highp float;
-uniform sampler2D tCar;
 uniform sampler2D tScene;
 uniform sampler2D tDepth;
 uniform sampler2D tGlow;
 uniform sampler2D tWide;
 uniform sampler2D tStreak;
 uniform vec2 uRes;
-uniform float uTime, uGlitch, uSeed, uFlash, uFade, uBars, uFocus, uNear, uFar, uScale;
+uniform float uTime, uFade, uBars, uFocus, uNear, uFar, uScale;
 uniform vec2 uBlurDir;
 uniform float uBlurAmount, uRadial;
 varying vec2 vUv;
 
-float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-
-// 1 on a car or the tarmac, with the edge pushed out a couple of pixels so the anti-aliased rim counts too
-float carMask(vec2 p) {
-  vec2 o = 2.5 / uRes;
-  float m = texture2D(tCar, p).r;
-  m = max(m, texture2D(tCar, p + vec2(o.x, 0.0)).r);
-  m = max(m, texture2D(tCar, p - vec2(o.x, 0.0)).r);
-  m = max(m, texture2D(tCar, p + vec2(0.0, o.y)).r);
-  return max(m, texture2D(tCar, p - vec2(0.0, o.y)).r);
-}
 
 vec3 fetch(vec2 uv) { return texture2D(tScene, clamp(uv, 0.001, 0.999)).rgb; }
 
 void main() {
-  float g = uGlitch;
-
-  // tearing: thin rows shoved sideways, and now and then a whole block thrown off
   vec2 uv = vUv;
-  float rid = floor(uv.y * 38.0);
-  if (hash(rid + uSeed * 17.0) < g * 0.5) uv.x += (hash(rid * 3.1 + uSeed * 5.0) - 0.5) * 0.4 * g;
-  vec2 bid = floor(uv * vec2(7.0, 11.0));
-  float blockOn = step(hash2(bid + uSeed * 3.0), g * 0.2) * step(0.2, g);
-  uv += blockOn * (vec2(hash2(bid + 1.0), hash2(bid + 2.0)) - 0.5) * 0.14 * g;
-
-  // cars and tarmac are never glitched: a pixel on them, or one that would pull them in from elsewhere, stays where it is
-  if (carMask(vUv) > 0.5 || carMask(uv) > 0.5) {
-    uv = vUv;
-    blockOn = 0.0;
-    g = 0.0;
-  }
-
-  // channels pulled apart, more toward the edges and more when the picture tears
-  vec2 ca = (uv - 0.5) * (0.006 + g * 0.03) + vec2((hash(uSeed) - 0.5) * 0.012 * g, 0.0);
 
   // what is out of focus: depth gives the distance, and the blur grows with the gap from the cars
-  float depth = texture2D(tDepth, clamp(uv, 0.001, 0.999)).x;
+  float depth = texture2D(tDepth, uv).x;
   float dist = uNear * uFar / (uFar - depth * (uFar - uNear));
   float coc = clamp(abs(dist - uFocus) / (uFocus * 0.5 + 3.0), 0.0, 1.0);
 
   vec3 hdr;
   if (coc < 0.03) {
-    hdr = vec3(fetch(uv + ca).r, fetch(uv).g, fetch(uv - ca).b);
+    hdr = fetch(uv);
   } else {
     hdr = vec3(0.0);
     float jitter = hash2(uv * uRes + uTime);
@@ -155,40 +118,32 @@ void main() {
       float r = sqrt((float(i) + 0.5) / 9.0);
       vec2 off = uBlurDir * (f * uBlurAmount * coc * uScale) / uRes + (uv - 0.5) * f * uRadial * coc
                + vec2(cos(a), sin(a)) * (r * 7.0 * coc * uScale) / uRes;
-      hdr += vec3(fetch(uv + off + ca).r, fetch(uv + off).g, fetch(uv + off - ca).b);
+      hdr += fetch(uv + off);
     }
     hdr /= 9.0;
   }
 
   vec3 glow = texture2D(tGlow, uv).rgb * 0.5 + texture2D(tWide, uv).rgb * 0.4;
-  vec3 streak = texture2D(tStreak, uv).rgb * vec3(0.3, 0.52, 1.0) * 0.8;
-  hdr += glow * vec3(1.0, 0.9, 0.82) + streak;
-  hdr *= 1.0 + 0.25 * g * (hash(uSeed * 1.7) - 0.5);
+  vec3 streak = texture2D(tStreak, uv).rgb * vec3(0.6, 0.75, 1.0) * 0.4;
+  hdr += glow * vec3(1.0, 0.97, 0.94) + streak;
 
   // tone map, then to display values
   vec3 x = hdr;
   vec3 c = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
   c = pow(c, vec3(1.0 / 2.2));
 
-  // grade: crushed blacks, a firm S curve, teal in the shadows and orange in the highlights
+  // grade: crushed blacks, a firm S curve, a touch cooler than neutral
   float luma = dot(c, vec3(0.299, 0.587, 0.114));
-  c = mix(c, c * c * (3.0 - 2.0 * c), 0.45);
-  c += (1.0 - luma) * (1.0 - luma) * vec3(-0.012, 0.02, 0.038);
-  c += luma * luma * vec3(0.07, 0.025, -0.045);
-  c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.12);
+  c = mix(c, c * c * (3.0 - 2.0 * c), 0.4);
+  c *= vec3(0.985, 1.0, 1.02);
+  c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.06);
   c = max(c - 0.015, 0.0) / 0.985;
 
-  // torn blocks swap colour channels, and a bright scan bar runs through now and then
-  c = mix(c, c.gbr * vec3(1.1, 0.9, 1.3), blockOn * 0.5);
-  c += step(hash(floor(uv.y * 90.0) + uSeed), g * 0.07) * vec3(0.12, 0.14, 0.2);
-
-  // lens and film: vignette, fine scanlines that show up as the picture tears, grain
+  // lens and film: vignette, grain
   vec2 q = (vUv - 0.5) * vec2(uRes.x / uRes.y, 1.0);
-  c *= mix(1.0, smoothstep(1.05, 0.28, length(q)), 0.62);
-  c *= 1.0 - g * 0.12 * (0.5 + 0.5 * sin(vUv.y * uRes.y * 1.5));
-  c += (hash2(vUv * uRes + fract(uTime) * 91.0) - 0.5) * 0.075 * (1.0 - luma * 0.6);
+  c *= mix(1.0, smoothstep(1.05, 0.28, length(q)), 0.55);
+  c += (hash2(vUv * uRes + fract(uTime) * 91.0) - 0.5) * 0.05 * (1.0 - luma * 0.6);
 
-  c = mix(c, vec3(1.0), uFlash);
   c *= 1.0 - uFade;
   if (vUv.y < uBars || vUv.y > 1.0 - uBars) c = vec3(0.0);
   gl_FragColor = vec4(c, 1.0);
@@ -220,7 +175,6 @@ export function createBattlePost(renderer: WebGLRenderer): BattlePost {
   const blur = make(BLUR, { tSrc: { value: null }, uStep: { value: new Vector2() } })
   const streak = make(STREAK, { tSrc: { value: null }, uTexel: { value: new Vector2() } })
   const final = make(FINAL, {
-    tCar: { value: null },
     tScene: { value: null },
     tDepth: { value: null },
     tGlow: { value: null },
@@ -228,9 +182,6 @@ export function createBattlePost(renderer: WebGLRenderer): BattlePost {
     tStreak: { value: null },
     uRes: { value: new Vector2(1, 1) },
     uTime: { value: 0 },
-    uGlitch: { value: 0 },
-    uSeed: { value: 0 },
-    uFlash: { value: 0 },
     uFade: { value: 0 },
     uBars: { value: 0 },
     uFocus: { value: 30 },
@@ -254,10 +205,7 @@ export function createBattlePost(renderer: WebGLRenderer): BattlePost {
     return rt
   }
 
-  // white wherever a car or the tarmac is, drawn with a flat material, so the glitch layer can leave them alone
-  const maskMaterial = new MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false })
-
-  let targets: { car: WebGLRenderTarget; scene: WebGLRenderTarget; bright: WebGLRenderTarget; a: WebGLRenderTarget; b: WebGLRenderTarget; wideA: WebGLRenderTarget; wideB: WebGLRenderTarget; streak: WebGLRenderTarget } | null = null
+  let targets: { scene: WebGLRenderTarget; bright: WebGLRenderTarget; a: WebGLRenderTarget; b: WebGLRenderTarget; wideA: WebGLRenderTarget; wideB: WebGLRenderTarget; streak: WebGLRenderTarget } | null = null
   let size = new Vector2(1, 1)
 
   const drawTo = (material: ShaderMaterial, to: WebGLRenderTarget | null) => {
@@ -287,7 +235,6 @@ export function createBattlePost(renderer: WebGLRenderer): BattlePost {
       const q = [Math.ceil(width / 4), Math.ceil(height / 4)] as const
       const e = [Math.ceil(width / 8), Math.ceil(height / 8)] as const
       targets = {
-        car: new WebGLRenderTarget(Math.max(2, width), Math.max(2, height), { minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false }),
         scene: target(width, height, true),
         bright: target(...q),
         a: target(...q),
@@ -303,23 +250,6 @@ export function createBattlePost(renderer: WebGLRenderer): BattlePost {
       renderer.setRenderTarget(t.scene)
       renderer.clear()
       renderer.render(scene, camera3d)
-
-      // where the clean surfaces are: only that layer, every surface flat white, fog and shadow update off
-      const { mask: cameraLayers } = camera3d.layers
-      const { fog, background } = scene
-      camera3d.layers.set(CLEAN_LAYER)
-      scene.overrideMaterial = maskMaterial
-      scene.fog = null
-      scene.background = null
-      renderer.shadowMap.autoUpdate = false
-      renderer.setRenderTarget(t.car)
-      renderer.clear()
-      renderer.render(scene, camera3d)
-      renderer.shadowMap.autoUpdate = true
-      scene.overrideMaterial = null
-      scene.fog = fog
-      scene.background = background
-      camera3d.layers.mask = cameraLayers
 
       // bright parts only, at a quarter size, then blurred twice for the glow
       bright.uniforms.tSrc.value = t.scene.texture
@@ -343,7 +273,6 @@ export function createBattlePost(renderer: WebGLRenderer): BattlePost {
       drawTo(streak, t.streak)
 
       const u = final.uniforms
-      u.tCar.value = t.car.texture
       u.tScene.value = t.scene.texture
       u.tDepth.value = t.scene.depthTexture
       u.tGlow.value = t.b.texture
@@ -351,9 +280,6 @@ export function createBattlePost(renderer: WebGLRenderer): BattlePost {
       u.tStreak.value = t.streak.texture
       u.uRes.value.copy(size)
       u.uTime.value = p.time
-      u.uGlitch.value = p.glitch
-      u.uSeed.value = p.seed
-      u.uFlash.value = p.flash
       u.uFade.value = p.fade
       u.uBars.value = p.bars
       u.uFocus.value = p.focus
@@ -367,7 +293,7 @@ export function createBattlePost(renderer: WebGLRenderer): BattlePost {
     },
     dispose() {
       free()
-      for (const m of [bright, blur, streak, final, maskMaterial]) m.dispose()
+      for (const m of [bright, blur, streak, final]) m.dispose()
       triangle.dispose()
     },
   }

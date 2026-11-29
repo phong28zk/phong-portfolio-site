@@ -1,8 +1,19 @@
-import { useEffect, useRef } from 'react'
-import { Link } from '@tanstack/react-router'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useRouterState } from '@tanstack/react-router'
 import gsap from 'gsap'
+import { getBlueprintSheet, type BlueprintClusterId } from '../../content/blueprint-sheets'
 import { driver, navLinks } from '../../content/driver'
+import { BlueprintCluster } from './blueprint-symbols'
 import { BrandLogo } from './brand-logo'
+
+// One left gutter shared by the bar (logo), the link column and the footer
+// (email), so all three start on the same x.
+const GUTTER = 'px-6 sm:px-10'
+
+const FOCUSABLE = 'a[href], button:not([disabled])'
+
+// Every drafting cluster the right panel can show; all stay mounted for a cheap hover swap.
+const PANEL_CLUSTERS: BlueprintClusterId[] = ['home', 'on-track', 'off-track', 'garage', 'contact']
 
 // Home first, then the four telemetry sections. Typed as the same literal-href
 // union TanStack's <Link> expects, so route changes stay compile-checked.
@@ -23,6 +34,8 @@ type RollingLinkProps = {
   to: MenuHref
   label: string
   onClose: () => void
+  /** Hover/focus on the link previews that route's drawing; leaving restores idle. */
+  onPreview: (cluster: BlueprintClusterId | null) => void
 }
 
 /**
@@ -38,7 +51,7 @@ type RollingLinkProps = {
  * `.btn-hazard` underline. Reduced motion / coarse pointers simply skip wiring
  * the hover tween — the label stays static, which IS its resting look.
  */
-function RollingLink({ to, label, onClose }: RollingLinkProps) {
+function RollingLink({ to, label, onClose, onPreview }: RollingLinkProps) {
   const linkRef = useRef<HTMLAnchorElement>(null)
 
   // Wire the hover roll once against the pre-built inners — never re-create DOM
@@ -73,14 +86,16 @@ function RollingLink({ to, label, onClose }: RollingLinkProps) {
       ref={linkRef}
       to={to}
       onClick={onClose}
+      onPointerEnter={() => onPreview(getBlueprintSheet(to).cluster)}
+      onFocus={() => onPreview(getBlueprintSheet(to).cluster)}
+      onPointerLeave={() => onPreview(null)}
+      onBlur={() => onPreview(null)}
       data-cursor
       data-line
       activeProps={{ className: 'is-active text-accent' }}
-      // Stylized SBB Papaya (font-signature) for the big words — the face is
-      // angular and runs wide, so the clamp tops out lower than the Archivo
-      // version and nowrap guards the longest labels ("ON TRACK"/"OFF TRACK")
+      // D-DIN Condensed (font-signature) for the big words — nowrap guards the longest labels ("ON TRACK"/"OFF TRACK")
       // against breaking to two lines (also keeps the char run on one row).
-      className="btn-hazard group/link relative block w-fit whitespace-nowrap font-signature text-[clamp(2.25rem,6.5vw,5rem)] uppercase leading-[0.95] tracking-[0.005em] text-ink transition-colors duration-300 ease-out will-change-transform hover:text-accent"
+      className="btn-hazard group/link relative block w-fit whitespace-nowrap font-signature text-[clamp(2.5rem,6vw,5rem)] uppercase leading-[0.88] tracking-[-0.01em] text-ink transition-colors duration-300 ease-out will-change-transform hover:text-accent"
     >
       {toChars(label).map((char, i) => (
         // Per-char clipping window; the inner holds two stacked copies so the
@@ -89,11 +104,11 @@ function RollingLink({ to, label, onClose }: RollingLinkProps) {
           // index key is stable: labels are static and never reorder.
           key={i}
           aria-hidden
-          // leading-[1.1] gives the tall SBB Papaya caps headroom so the
+          // leading-[1] gives the caps headroom so the
           // per-char clip never shaves them; the duplicate's top-full offset and
           // the -100% roll both key off THIS same line-height, so they stay
           // exactly paired regardless of the value.
-          className="inline-block overflow-hidden align-bottom leading-[1.1]"
+          className="inline-block overflow-hidden align-bottom leading-[1]"
         >
           <span data-roll-inner className="relative inline-block will-change-transform">
             {char}
@@ -117,14 +132,15 @@ type FullscreenMenuProps = {
 }
 
 /**
- * Full-screen navigation overlay (landonorris.com spirit, Red Bull gold-on-navy theme),
- * used on BOTH desktop and mobile. Anthracite panel + faint telemetry grid +
- * accent top hairline. On open the panel curtains down (clip-path) and the big
- * SBB Papaya links stagger up out of an overflow mask; close reverses it.
+ * Full-screen navigation overlay, used on BOTH desktop and mobile. Blueprint
+ * paper panel in a bar / body / foot grid with hairline rules; the body is two
+ * columns: links on the left (aligned to the logo gutter), the hovered route's
+ * drawing on the right (md and up). On open the panel curtains down (clip-path) and the big
+ * D-DIN links stagger up out of an overflow mask; close reverses it.
  *
  * Robustness lives in the parent <SiteNav>: body-scroll-lock, Escape-to-close,
- * close-on-link-click, and the overlay being fully `invisible` when closed. This
- * component owns only the look + the GSAP entrance/exit choreography, and is the
+ * focus return and close-on-link-click. This component owns the dialog semantics,
+ * the Tab focus trap, the look + the GSAP entrance/exit choreography, and is the
  * single source for honouring reduced motion (instant show/hide, no stagger).
  */
 export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
@@ -135,6 +151,34 @@ export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
   // Skip the exit timeline on the initial mount pass (open=false): the overlay is
   // already in its hidden resting state, so there is nothing to animate out yet.
   const hasOpened = useRef(false)
+  const closeRef = useRef<HTMLButtonElement>(null)
+  // Route whose drawing the right panel shows; null = idle (home / agent loop).
+  const [preview, setPreview] = useState<BlueprintClusterId | null>(null)
+  const pathname = useRouterState({ select: (st) => st.location.pathname })
+  const isCurrent = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href))
+
+  // Move focus into the dialog when it opens (SiteNav returns it to the trigger on close).
+  useEffect(() => {
+    if (!open) return
+    setPreview(null)
+    closeRef.current?.focus({ preventScroll: true })
+  }, [open])
+
+  // Focus trap: Tab and Shift+Tab wrap at the ends instead of reaching the page behind.
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'Tab') return
+    const items = Array.from(rootRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])
+    if (items.length === 0) return
+    const first = items[0]
+    const last = items[items.length - 1]
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
 
   useEffect(() => {
     const root = rootRef.current
@@ -148,29 +192,16 @@ export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
 
     tlRef.current?.kill()
 
-    // Reduced motion: snap the panel + content to the target state, no slide,
-    // no stagger. The parent's `invisible` class still gates pointer/visibility.
-    if (reduced) {
+    // Opening shows the whole menu at once (owner: no curtain, no stagger).
+    // The parent's `invisible` class still gates pointer/visibility.
+    if (open || reduced) {
+      if (open) hasOpened.current = true
       gsap.set(panel, { clipPath: 'inset(0 0 0% 0)' })
       gsap.set([lines, corners], { yPercent: 0, opacity: 1 })
       return
     }
 
-    if (open) {
-      hasOpened.current = true
-      // Curtain the panel down top→bottom, then slide the link lines up out of
-      // their masks (overlapping the curtain), then fade the frame content.
-      const tl = gsap.timeline()
-      tlRef.current = tl
-      // 110 (not 100) so descenders clear the mask edge; lines start their rise
-      // ~0.2s into the curtain so the reveal reads as "after the panel arrives".
-      tl.set(panel, { clipPath: 'inset(0 0 100% 0)' })
-        .set(lines, { yPercent: 110 })
-        .set(corners, { opacity: 0 })
-        .to(panel, { clipPath: 'inset(0 0 0% 0)', duration: 0.55, ease: 'power4.out' })
-        .to(lines, { yPercent: 0, duration: 0.9, ease: 'expo.out', stagger: 0.08 }, '-=0.35')
-        .to(corners, { opacity: 1, duration: 0.35, ease: 'power2.out' }, '-=0.2')
-    } else if (hasOpened.current) {
+    if (hasOpened.current) {
       // Reverse curtain: links slide up out of the masks (opposite direction
       // reads as "leaving"), tighter and ~half the open duration, then the
       // panel rolls away to the top.
@@ -186,28 +217,36 @@ export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
     }
   }, [open])
 
+  const panelCluster = preview ?? 'home'
+
   return (
     <div
       ref={rootRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Site menu"
       aria-hidden={!open}
+      onKeyDown={onKeyDown}
       className={`fixed inset-0 ${
         open ? 'visible' : 'pointer-events-none invisible'
       }`}
       style={{ zIndex: 'var(--z-overlay)' }}
     >
-      {/* Anthracite panel that performs the clip-path curtain reveal. */}
-      <div data-panel className="absolute inset-0 flex flex-col overflow-hidden bg-bg">
-        {/* faint engineering grid + accent top hairline */}
-        <div
-          aria-hidden
-          className="bg-telemetry-grid pointer-events-none absolute inset-0 opacity-20 [mask-image:radial-gradient(ellipse_at_top,#000,transparent_78%)]"
-        />
-        <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-accent" />
-
-        {/* top bar: wordmark + close */}
-        <header data-corner className="relative flex items-center justify-between px-6 py-5 sm:px-10">
-          <BrandLogo className="h-6 w-auto sm:h-7" />
+      {/* Blueprint paper panel that performs the clip-path curtain reveal. */}
+      <div
+        data-panel
+        className="bg-blueprint-paper absolute inset-0 grid grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
+      >
+        {/* bar: wordmark + close */}
+        <header
+          data-corner
+          className={`flex items-center justify-between border-b border-line py-5 ${GUTTER}`}
+        >
+          <Link to="/" onClick={onClose} aria-label="TNP28, home" data-cursor>
+            <BrandLogo className="h-6 w-auto sm:h-7" />
+          </Link>
           <button
+            ref={closeRef}
             type="button"
             onClick={onClose}
             aria-label="Close menu"
@@ -218,24 +257,66 @@ export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
           </button>
         </header>
 
-        {/* body: clean type-led menu, no image collage */}
-        <div className="relative flex flex-1 items-center justify-center px-6 sm:px-10">
-          <nav className="flex w-full max-w-[54rem] flex-col justify-center gap-1">
-            {menuLinks.map((l) => (
-              // overflow-hidden mask; the <Link> slides up out of it on open.
-              // Generous vertical padding so the tall, angular SBB Papaya caps
-              // (and the yPercent:110 descender clearance) never shear at the edge.
-              <span key={l.href} className="block overflow-hidden py-[0.18em]">
-                <RollingLink to={l.href} label={l.label} onClose={onClose} />
-              </span>
-            ))}
+        {/* body: links left, drafting panel right */}
+        <div className="grid min-h-0 md:grid-cols-2">
+          <nav
+            aria-label="Main"
+            className={`flex min-w-0 flex-col justify-center overflow-y-auto py-8 ${GUTTER}`}
+          >
+            <ul className="m-0 flex list-none flex-col gap-1 p-0">
+              {menuLinks.map((l, i) => (
+                <li key={l.href} className="flex items-baseline gap-4">
+                  <span
+                    data-corner
+                    aria-hidden
+                    className="w-12 shrink-0 font-mono text-[0.72rem] tracking-[0.12em] text-muted"
+                  >
+                    {String(i + 1).padStart(2, '0')} /
+                  </span>
+                  {/* overflow-hidden mask; the <Link> slides up out of it on open.
+                      Vertical padding so the caps never shear at the edge. */}
+                  <span className="block overflow-hidden py-[0.08em]">
+                    <RollingLink to={l.href} label={l.label} onClose={onClose} onPreview={setPreview} />
+                  </span>
+                  {isCurrent(l.href) && (
+                    <span
+                      data-corner
+                      className="hidden font-mono text-[0.7rem] tracking-[0.08em] text-accent sm:inline"
+                    >
+                      {'// you are here'}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
           </nav>
+
+          {/* Drafting panel: the hovered route's symbol cluster. No race car here. */}
+          <div
+            data-corner
+            aria-hidden
+            className="bp-static relative hidden border-l border-line md:block"
+          >
+            {/* All clusters stay mounted (fully drawn via bp-static); hover only
+                cross-fades opacity, a compositor-only change, so the swap holds
+                60 fps instead of re-mounting an SVG on every hover. */}
+            {PANEL_CLUSTERS.map((id) => (
+              <div
+                key={id}
+                className={`absolute inset-0 flex items-center justify-center p-10 transition-opacity duration-200 ease-out will-change-[opacity] ${
+                  id === panelCluster ? 'opacity-100' : 'opacity-0'
+                }`}
+              >
+                <BlueprintCluster id={id} className="h-auto max-h-full w-full max-w-[34rem] text-ink/80" />
+              </div>
+            ))}
+          </div>
         </div>
 
         {/* footer: business enquiries + socials */}
         <footer
           data-corner
-          className="relative flex flex-col gap-3 px-6 py-6 font-mono text-xs uppercase tracking-[0.18em] text-muted sm:flex-row sm:items-end sm:justify-between sm:px-10"
+          className={`flex flex-col gap-3 border-t border-line py-6 font-mono text-xs uppercase tracking-[0.18em] text-muted sm:flex-row sm:items-end sm:justify-between ${GUTTER}`}
         >
           <span className="flex flex-col gap-1">
             <span className="text-[0.62rem] tracking-[0.28em] text-silver">Business Enquiries</span>
