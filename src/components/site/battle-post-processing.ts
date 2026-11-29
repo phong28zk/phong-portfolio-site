@@ -14,7 +14,7 @@ import {
 import type { PerspectiveCamera, WebGLRenderer } from 'three'
 
 /**
- * The look of the shot, done after the scene is drawn: soft bloom and faint anamorphic streaks off every bright light,
+ * The look of the shot, done after the scene is drawn: soft bloom and faint anamorphic streaks off the real lights only,
  * depth of field and motion blur on everything that is not the cars, a neutral slightly cool grade, grain, vignette and
  * letterbox bars. The scene goes into a half-float target so lights can be far brighter than white before they are tone
  * mapped, which is what makes them bloom.
@@ -48,7 +48,7 @@ void main() {
          + texture2D(tSrc, vUv + uTexel * vec2( 1.0,  1.0)).rgb;
   c *= 0.25;
   float peak = max(max(c.r, c.g), c.b);
-  gl_FragColor = vec4(c * smoothstep(1.7, 4.2, peak), 1.0);
+  gl_FragColor = vec4(c * smoothstep(2.6, 6.0, peak), 1.0);
 }`
 
 const BLUR = /* glsl */ `
@@ -75,7 +75,7 @@ void main() {
   for (int i = -16; i <= 16; i++) {
     float f = float(i);
     float w = exp(-abs(f) * 0.13);
-    c += texture2D(tSrc, vUv + vec2(f * 3.0 * uTexel.x, 0.0)).rgb * w;
+    c += texture2D(tSrc, vUv + vec2(f * 1.5 * uTexel.x, 0.0)).rgb * w;
     total += w;
   }
   gl_FragColor = vec4(c / total, 1.0);
@@ -101,10 +101,11 @@ vec3 fetch(vec2 uv) { return texture2D(tScene, clamp(uv, 0.001, 0.999)).rgb; }
 void main() {
   vec2 uv = vUv;
 
-  // what is out of focus: depth gives the distance, and the blur grows with the gap from the cars
+  // what is out of focus: depth gives the distance, and the blur grows with the gap from the cars. Both cars, nose to
+  // gearbox, sit inside the sharp zone, so they are never smeared or doubled; only the world around them blurs.
   float depth = texture2D(tDepth, uv).x;
   float dist = uNear * uFar / (uFar - depth * (uFar - uNear));
-  float coc = clamp(abs(dist - uFocus) / (uFocus * 0.5 + 3.0), 0.0, 1.0);
+  float coc = clamp((abs(dist - uFocus) - 4.0) / (uFocus * 0.5 + 3.0), 0.0, 1.0);
 
   vec3 hdr;
   if (coc < 0.03) {
@@ -123,8 +124,8 @@ void main() {
     hdr /= 9.0;
   }
 
-  vec3 glow = texture2D(tGlow, uv).rgb * 0.5 + texture2D(tWide, uv).rgb * 0.4;
-  vec3 streak = texture2D(tStreak, uv).rgb * vec3(0.6, 0.75, 1.0) * 0.4;
+  vec3 glow = texture2D(tGlow, uv).rgb * 0.35 + texture2D(tWide, uv).rgb * 0.25;
+  vec3 streak = texture2D(tStreak, uv).rgb * vec3(0.6, 0.75, 1.0) * 0.15;
   hdr += glow * vec3(1.0, 0.97, 0.94) + streak;
 
   // tone map, then to display values
@@ -142,7 +143,7 @@ void main() {
   // lens and film: vignette, grain
   vec2 q = (vUv - 0.5) * vec2(uRes.x / uRes.y, 1.0);
   c *= mix(1.0, smoothstep(1.05, 0.28, length(q)), 0.55);
-  c += (hash2(vUv * uRes + fract(uTime) * 91.0) - 0.5) * 0.05 * (1.0 - luma * 0.6);
+  c += (hash2(vUv * uRes + fract(uTime) * 91.0) - 0.5) * 0.025 * (1.0 - luma * 0.6);
 
   c *= 1.0 - uFade;
   if (vUv.y < uBars || vUv.y > 1.0 - uBars) c = vec3(0.0);

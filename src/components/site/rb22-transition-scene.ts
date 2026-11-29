@@ -18,9 +18,6 @@ import {
   DataTexture,
   RepeatWrapping,
   RedFormat,
-  CircleGeometry,
-  DoubleSide,
-  SRGBColorSpace,
   Texture,
   Vector3,
   WebGLRenderer,
@@ -29,6 +26,7 @@ import type { Material, MeshPhysicalMaterial, Object3D } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { createTyreSkin } from './tyre-compound'
+import { addWheelBlurDisc, createWheelBlurTexture } from './wheel-motion-blur'
 import type { TyreCompound, TyreSkin } from './tyre-compound'
 
 /**
@@ -120,33 +118,6 @@ const SWAP_STAGGER = 0.09
 const SWAP_TRAVEL = 0.95
 /** How scuffed the tyres on the car when it arrives look (0..1). */
 const OLD_TYRE_WEAR = 0.9
-
-/**
- * Radial smear for the wheel's rim region only (the hub, the spokes and the rim lip): the tyre's own sidewall carries its
- * motion blur, so this fades out where the sidewall starts.
- */
-function createWheelBlurTexture(): Texture {
-  const size = 256
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const ctx = canvas.getContext('2d')!
-  const gradient = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
-  gradient.addColorStop(0, 'rgba(26,28,34,0.9)')
-  gradient.addColorStop(0.16, 'rgba(34,36,44,0.86)')
-  gradient.addColorStop(0.28, 'rgba(92,98,110,0.74)')
-  gradient.addColorStop(0.5, 'rgba(64,68,78,0.78)')
-  gradient.addColorStop(0.64, 'rgba(20,22,30,0.92)')
-  gradient.addColorStop(0.69, 'rgba(14,14,18,0.92)')
-  gradient.addColorStop(0.73, 'rgba(14,14,18,0)')
-  gradient.addColorStop(1, 'rgba(14,14,18,0)')
-  ctx.fillStyle = gradient
-  ctx.fillRect(0, 0, size, size)
-  const texture = new Texture(canvas)
-  texture.colorSpace = SRGBColorSpace
-  texture.needsUpdate = true
-  return texture
-}
 
 /** Samples world-space vertex positions of every mesh under `root` (every other vertex is plenty for framing). */
 function samplePoints(root: Object3D): number[] {
@@ -473,25 +444,7 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
   // stays concentric with the tyre. The spare wheels are cloned before this, so each disc is its own.
   const blurTexture = createWheelBlurTexture()
   const blurDiscs = new Map<Object3D, Mesh>()
-  for (const wheel of allWheels) {
-    const worldBox = new Box3().setFromObject(wheel)
-    const low = wheel.worldToLocal(worldBox.min.clone())
-    const high = wheel.worldToLocal(worldBox.max.clone())
-    const radius = Math.max(Math.abs(high.y - low.y), Math.abs(high.z - low.z)) / 2
-    const towardCamera = wheel.worldToLocal(camera.position.clone()).x
-    const side = towardCamera < 0 ? -1 : 1
-    const faceX = side * (Math.abs(high.x - low.x) / 2 + radius * 0.01)
-    const disc = new Mesh(
-      new CircleGeometry(radius, 64),
-      new MeshBasicMaterial({ map: blurTexture, transparent: true, opacity: 0, depthWrite: false, side: DoubleSide, toneMapped: false }),
-    )
-    disc.rotation.y = Math.PI / 2
-    disc.position.set((high.x + low.x) / 2 + faceX, (high.y + low.y) / 2, (high.z + low.z) / 2)
-    disc.visible = false
-    disc.renderOrder = 2
-    wheel.add(disc)
-    blurDiscs.set(wheel, disc)
-  }
+  for (const wheel of allWheels) blurDiscs.set(wheel, addWheelBlurDisc(wheel, camera.position, blurTexture))
 
   const resize = () => {
     const width = canvas.clientWidth

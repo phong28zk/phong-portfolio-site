@@ -10,8 +10,8 @@ import { MathUtils, Vector3 } from 'three'
 
 /** Length of the whole shot, in seconds. */
 export const BATTLE_SECONDS = 3.0
-/** Ground speed of the pair along the straight at full playback rate, m/s (about 280 km/h). */
-export const CAR_SPEED = 78
+/** Ground speed of the pair along the straight at full playback rate, m/s (about 345 km/h, top speed at the line). */
+export const CAR_SPEED = 96
 /** Where the finish line is painted on the track (z, metres). */
 export const FINISH_Z = 300
 /** Distance from each car's model origin (the centre of its footprint) to its nose, from the models' bounding boxes. */

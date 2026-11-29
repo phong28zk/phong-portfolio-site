@@ -25,6 +25,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { BATTLE_SECONDS, CAR_SPEED, carPoses, carTime, frameAt, makeCarPoses, makeShotFrame, playbackRate, soundAt } from './battle-shot-director'
 import { createBattlePost } from './battle-post-processing'
 import { buildTrackWorld } from './battle-track-world'
+import { addWheelBlurDisc, createWheelBlurTexture } from './wheel-motion-blur'
 
 export { BATTLE_SECONDS }
 
@@ -39,10 +40,16 @@ export { BATTLE_SECONDS }
 const yieldToPage = () => new Promise<void>((resolve) => globalThis.setTimeout(resolve, 0))
 const MAX_RENDER_WIDTH = 2000
 const MAX_PIXEL_RATIO = 1.5
-/** The wheel itself shows at most this many rad/s; at the real speed a wheel would only strobe. */
-const MAX_VISIBLE_SPIN = 16
+/**
+ * The wheels turn at the cars' real speed (scaled by the slow motion), but no more than this per frame: past it the spokes
+ * strobe or seem to run backwards. The rest of the speed shows as the rim blur disc.
+ */
 const MAX_WHEEL_STEP = 0.3
 const WHEEL_RADIUS = 0.33
+/** Wheel speed (rad/s) at which the rim blur disc starts to show, and at which it is at its strongest. */
+const BLUR_FROM_SPIN = 14
+const FULL_BLUR_SPIN = 90
+const MAX_BLUR_OPACITY = 0.85
 
 /** The light the cars sit in: dark, with long bright strips above and coloured panels at the sides, so paint and carbon pick up streaky reflections. */
 function createNightEnvironment(): Scene {
@@ -74,6 +81,8 @@ export interface BattleScene {
 interface RaceCar {
   group: Group
   wheels: Object3D[]
+  /** One rim blur disc per wheel, on the face the side-on camera (+X) sees. */
+  discs: Mesh[]
   which: 'w11' | 'rb16b'
 }
 
@@ -108,6 +117,7 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
 
   const tailLight = new SpriteMaterial({ color: new Color(3, 0.15, 0.07), blending: AdditiveBlending, depthWrite: false, transparent: true })
   const cars: RaceCar[] = []
+  const blurTexture = createWheelBlurTexture()
   const textures = new Set<Texture>()
   for (const [gltf, which] of [
     [redBull, 'rb16b'],
@@ -141,7 +151,9 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
     rear.scale.set(0.4, 0.4, 1)
     group.add(rear)
     scene.add(group)
-    cars.push({ group, wheels, which })
+    // the side-on shot looks from +X, where most of the slow motion is seen
+    const discs = wheels.map((wheel) => addWheelBlurDisc(wheel, new Vector3(50, 0.4, 0), blurTexture))
+    cars.push({ group, wheels, discs, which })
     await yieldToPage()
   }
 
@@ -218,8 +230,11 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
     post.render(scene, camera, { time: t, focus, blur: shot.blur, fade: shot.fade, bars: shot.bars })
   }
   resize()
+  // the rim discs are hidden until the wheels are fast, so show them for this pass: their shader compiles now, not mid-shot
+  for (const car of cars) for (const disc of car.discs) disc.visible = true
   draw()
   await renderer.compileAsync(scene, camera)
+  for (const car of cars) for (const disc of car.discs) disc.visible = false
   draw()
 
   return {
@@ -227,16 +242,24 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
     resize,
     soundAt,
     render(dt) {
-      // Forward rolling: the top of the wheel moves toward +Z, the way the car faces. What is drawn is capped so a fast
-      // wheel never strobes backwards.
-      // wheel as drawn: it turns with the car's speed, so slow motion slows the wheels too.
-      const step = Math.min(Math.min(CAR_SPEED / WHEEL_RADIUS, MAX_VISIBLE_SPIN) * rate * dt, MAX_WHEEL_STEP)
-      for (const car of cars) for (const wheel of car.wheels) wheel.rotation.x += step
+      // Forward rolling: the top of the wheel moves toward +Z, the way the car faces. The real speed (slowed with the
+      // picture in slow motion) drives the blur disc; the wheel itself turns no more than MAX_WHEEL_STEP a frame.
+      const spin = (CAR_SPEED / WHEEL_RADIUS) * rate
+      const step = Math.min(spin * dt, MAX_WHEEL_STEP)
+      const blur = MathUtils.smoothstep(spin, BLUR_FROM_SPIN, FULL_BLUR_SPIN) * MAX_BLUR_OPACITY
+      for (const car of cars) {
+        for (const wheel of car.wheels) wheel.rotation.x += step
+        for (const disc of car.discs) {
+          disc.visible = blur > 0.01
+          ;(disc.material as MeshBasicMaterial).opacity = blur
+        }
+      }
       draw()
     },
     dispose() {
       world.dispose()
       tailLight.dispose()
+      blurTexture.dispose()
       for (const car of cars) {
         car.group.traverse((o) => {
           const mesh = o as Mesh
