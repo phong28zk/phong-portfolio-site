@@ -591,16 +591,19 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
       const STRIPE = 0.1
       const boxOuter = half + BOX_OFFSET + BOX_LEG + STRIPE
       const lane = boxOuter + 0.55
+      // The far side is foreshortened, so the same gap there shrinks to a few pixels and the far edge ran into the far
+      // box corners and the far tyres; it sits further out.
+      const farEdge = boxOuter + 1.6
       const fastEdge = lane + half * 3
       const markings: PitLaneMarkings = {
-        surface: [[project(-lane, -far), project(-lane, far), project(fastEdge, far), project(fastEdge, -far)]],
+        surface: [[project(-farEdge, -far), project(-farEdge, far), project(fastEdge, far), project(fastEdge, -far)]],
         seams: [],
-        edges: [stripe(-lane, -far, -lane, far, STRIPE), stripe(fastEdge, -far, fastEdge, far, STRIPE)],
+        edges: [stripe(-farEdge, -far, -farEdge, far, STRIPE), stripe(fastEdge, -far, fastEdge, far, STRIPE)],
         divider: [],
         box: [],
       }
       // Concrete slab joints across the lane, and the dashed fast-lane line.
-      for (let z = -far; z <= far; z += 2.6) markings.seams.push(stripe(-lane, z, fastEdge, z, 0.025))
+      for (let z = -far; z <= far; z += 2.6) markings.seams.push(stripe(-farEdge, z, fastEdge, z, 0.025))
       for (let z = -far; z < far; z += 2) markings.divider.push(stripe(lane, z, lane, z + 1, STRIPE))
       // The box: one stripe down each side of the car, turning outward at each wheel into the corner the crew works
       // from, the front corner chamfered (as painted in a real pit box).
