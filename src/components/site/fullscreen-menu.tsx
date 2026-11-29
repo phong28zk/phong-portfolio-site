@@ -4,6 +4,7 @@ import gsap from 'gsap'
 import { getBlueprintSheet, type BlueprintClusterId } from '../../content/blueprint-sheets'
 import { driver, navLinks } from '../../content/driver'
 import { BlueprintCluster } from './blueprint-symbols'
+import { BlueprintMotifField } from './blueprint-motif-field'
 import { BrandLogo } from './brand-logo'
 
 // One left gutter shared by the bar (logo), the link column and the footer
@@ -135,8 +136,8 @@ type FullscreenMenuProps = {
  * Full-screen navigation overlay, used on BOTH desktop and mobile. Blueprint
  * paper panel in a bar / body / foot grid with hairline rules; the body is two
  * columns: links on the left (aligned to the logo gutter), the hovered route's
- * drawing on the right (md and up). On open the panel curtains down (clip-path) and the big
- * D-DIN links stagger up out of an overflow mask; close reverses it.
+ * drawing on the right (md and up). On open the sheet slides up from the bottom (transform)
+ * and its content fades in all at once; close reverses it.
  *
  * Robustness lives in the parent <SiteNav>: body-scroll-lock, Escape-to-close,
  * focus return and close-on-link-click. This component owns the dialog semantics,
@@ -154,6 +155,8 @@ export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
   const closeRef = useRef<HTMLButtonElement>(null)
   // Route whose drawing the right panel shows; null = idle (home / agent loop).
   const [preview, setPreview] = useState<BlueprintClusterId | null>(null)
+  // Painted while open and through the close slide; false once the sheet is off-screen.
+  const [shown, setShown] = useState(false)
   const pathname = useRouterState({ select: (st) => st.location.pathname })
   const isCurrent = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href))
 
@@ -192,24 +195,34 @@ export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
 
     tlRef.current?.kill()
 
-    // Opening shows the whole menu at once (owner: no curtain, no stagger).
-    // The parent's `invisible` class still gates pointer/visibility.
-    if (open || reduced) {
-      if (open) hasOpened.current = true
-      gsap.set(panel, { clipPath: 'inset(0 0 0% 0)' })
-      gsap.set([lines, corners], { yPercent: 0, opacity: 1 })
+    // Only transform + opacity are animated (compositor-only), so the slide
+    // holds 60 fps. `shown` keeps the dialog painted until the close slide ends.
+    const content = [lines, corners]
+
+    if (reduced) {
+      gsap.set(panel, { yPercent: 0 })
+      gsap.set(content, { yPercent: 0, opacity: 1 })
+      setShown(open)
       return
     }
 
-    if (hasOpened.current) {
-      // Reverse curtain: links slide up out of the masks (opposite direction
-      // reads as "leaving"), tighter and ~half the open duration, then the
-      // panel rolls away to the top.
+    if (open) {
+      hasOpened.current = true
+      setShown(true)
+      // The sheet slides up from the bottom, then its content appears all at once.
       const tl = gsap.timeline()
       tlRef.current = tl
-      tl.to(lines, { yPercent: -110, duration: 0.5, ease: 'power4.in', stagger: 0.04 })
-        .to(corners, { opacity: 0, duration: 0.2, ease: 'power2.in' }, '<')
-        .to(panel, { clipPath: 'inset(0 0 100% 0)', duration: 0.4, ease: 'power3.in' }, '-=0.25')
+      tl.set(panel, { yPercent: 100, force3D: true })
+        .set(content, { yPercent: 0, opacity: 0 })
+        .to(panel, { yPercent: 0, duration: 0.55, ease: 'power3.out' })
+        .to(content, { opacity: 1, duration: 0.25, ease: 'power2.out' }, '-=0.12')
+    } else if (hasOpened.current) {
+      // Close mirrors it: content fades, then the sheet slides back down.
+      const tl = gsap.timeline()
+      tlRef.current = tl
+      tl.to(content, { opacity: 0, duration: 0.15, ease: 'power2.in' })
+        .to(panel, { yPercent: 100, duration: 0.45, ease: 'power3.in', force3D: true })
+        .call(() => setShown(false))
     }
 
     return () => {
@@ -227,12 +240,10 @@ export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
       aria-label="Site menu"
       aria-hidden={!open}
       onKeyDown={onKeyDown}
-      className={`fixed inset-0 ${
-        open ? 'visible' : 'pointer-events-none invisible'
-      }`}
+      className={`fixed inset-0 ${open ? '' : 'pointer-events-none'} ${shown ? 'visible' : 'invisible'}`}
       style={{ zIndex: 'var(--z-overlay)' }}
     >
-      {/* Blueprint paper panel that performs the clip-path curtain reveal. */}
+      {/* Blueprint paper panel that slides up from the bottom on open. */}
       <div
         data-panel
         className="bg-blueprint-paper absolute inset-0 grid grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
@@ -307,7 +318,18 @@ export function FullscreenMenu({ open, onClose }: FullscreenMenuProps) {
                   id === panelCluster ? 'opacity-100' : 'opacity-0'
                 }`}
               >
-                <BlueprintCluster id={id} className="h-auto max-h-full w-full max-w-[34rem] text-ink/80" />
+                {/* extra motifs above and below the cluster, same ink tone, upright and tilted */}
+                <BlueprintMotifField
+                  seed={`menu-${id}`}
+                  width={600}
+                  height={1000}
+                  cols={4}
+                  rows={8}
+                  skipBand={[380, 620]}
+                  fill={0.85}
+                  className="absolute inset-0 h-full w-full text-ink/80"
+                />
+                <BlueprintCluster id={id} className="relative h-auto max-h-full w-full max-w-[34rem] text-ink/80" />
               </div>
             ))}
           </div>

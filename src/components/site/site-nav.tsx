@@ -41,7 +41,7 @@ export function SiteNav() {
   return (
     <>
       <header
-        className="fixed inset-x-0 top-0 border-b border-line/55 bg-bg/92"
+        className="fixed inset-x-0 top-0 border-b border-line-strong bg-bg/92"
         style={{ zIndex: 'var(--z-nav)' }}
       >
         <div

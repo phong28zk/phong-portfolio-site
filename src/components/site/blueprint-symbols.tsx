@@ -18,15 +18,15 @@ function G({ d = 0, t, children }: { d?: number; t?: string; children: ReactNode
 }
 
 /** Dash-dot centre / construction line (fades in rather than drawing on). */
-const CL = ({ d }: { d: string }) => <path className="bp-cl" d={d} />
+export const CL = ({ d }: { d: string }) => <path className="bp-cl" d={d} />
 
 /** Small open arrowhead at a point, rotated by `r` degrees. */
-const Arrow = ({ x, y, r = 0 }: { x: number; y: number; r?: number }) => (
+export const Arrow = ({ x, y, r = 0 }: { x: number; y: number; r?: number }) => (
   <path d="M-6 -3L0 0L-6 3" transform={`translate(${x} ${y}) rotate(${r})`} />
 )
 
 /** Horizontal dimension line with end ticks and a code label. */
-function Dim({ x1, x2, y, label }: { x1: number; x2: number; y: number; label: string }) {
+export function Dim({ x1, x2, y, label }: { x1: number; x2: number; y: number; label: string }) {
   return (
     <>
       <path d={`M${x1} ${y}H${x2}M${x1} ${y - 4}v8M${x2} ${y - 4}v8`} />
@@ -40,7 +40,7 @@ function Dim({ x1, x2, y, label }: { x1: number; x2: number; y: number; label: s
 /* ---- Framework marks (outline only, small, unmodified shapes) ---- */
 
 /** React atom, centred on the origin: three orbits, construction circle, 60deg callout. */
-function ReactAtom() {
+export function ReactAtom() {
   return (
     <>
       <ellipse rx="56" ry="21" />
@@ -55,7 +55,7 @@ function ReactAtom() {
   )
 }
 
-function TsMark() {
+export function TsMark() {
   return (
     <>
       <rect width="64" height="64" />
@@ -65,7 +65,7 @@ function TsMark() {
   )
 }
 
-function NextMark() {
+export function NextMark() {
   return (
     <>
       <circle cx="32" cy="32" r="30" />
@@ -75,7 +75,7 @@ function NextMark() {
   )
 }
 
-function ViteMark() {
+export function ViteMark() {
   return (
     <>
       <path d="M4 6L32 58L60 6" />
@@ -85,7 +85,7 @@ function ViteMark() {
   )
 }
 
-function TailwindMark() {
+export function TailwindMark() {
   return (
     <>
       <path d="M4 24C12 8 24 8 32 20S52 32 60 16" />
@@ -95,7 +95,7 @@ function TailwindMark() {
   )
 }
 
-function NodeMark() {
+export function NodeMark() {
   return (
     <>
       <path d="M32 2L58 17V47L32 62L6 47V17Z" />
@@ -108,7 +108,7 @@ function NodeMark() {
 /* ---- Agent and tooling diagrams ---- */
 
 /** plan -> tool_call -> observe -> reflect, with a magnifier detail on the model. */
-function AgentLoop() {
+export function AgentLoop() {
   const box = (x: number, y: number, label: string) => (
     <>
       <rect x={x} y={y} width="84" height="30" rx="3" />
@@ -137,7 +137,7 @@ function AgentLoop() {
 }
 
 /** client <-> server hub with the active tool boxed twice. */
-function McpHub() {
+export function McpHub() {
   const node = (x: number, y: number, label: string, active = false) => (
     <>
       <rect x={x - 46} y={y - 14} width="92" height="28" rx="3" />
@@ -161,7 +161,7 @@ function McpHub() {
   )
 }
 
-function Terminal() {
+export function Terminal() {
   const lines = ['$ claude -p "ship it"', '> plan: 3 steps', '> tool_call: edit(file)', '> tests: pass', '$ _']
   return (
     <>
@@ -177,7 +177,7 @@ function Terminal() {
   )
 }
 
-function GitGraph() {
+export function GitGraph() {
   return (
     <>
       <path d="M0 100H260M10 100C30 100 30 20 50 20H110M70 100C90 100 90 56 110 56H170C190 56 190 100 190 100" />
@@ -191,7 +191,7 @@ function GitGraph() {
   )
 }
 
-function TokenRuler() {
+export function TokenRuler() {
   const ticks = Array.from({ length: 31 }, (_, i) => `M${i * 10} 14v${i % 5 === 0 ? 12 : 6}`).join('')
   return (
     <>

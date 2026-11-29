@@ -5,7 +5,6 @@ import { OnTrackHero } from './on-track-hero'
 import { SectionHeading } from '../site/section-heading'
 import { RaceResults } from './race-results'
 import { Seasons } from './seasons'
-import { CareerTrackMap } from '../visuals/career-track-map'
 
 export function OnTrackPage() {
   const scope = useRef<HTMLElement>(null)
@@ -26,7 +25,6 @@ export function OnTrackPage() {
 
       <section className="mx-auto max-w-7xl px-6 py-20 sm:px-10">
         <SectionHeading code="Experience" title="Experience" intro="Production roles and the work shipped inside them." />
-        <CareerTrackMap />
         <Seasons />
       </section>
 

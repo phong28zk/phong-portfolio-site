@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { driver, navLinks } from '../../content/driver'
+import { ModelCredit } from './model-credit'
 
 const linkClass =
   'font-mono text-sm text-muted transition-colors duration-200 hover:text-accent'
@@ -8,8 +9,7 @@ const linkClass =
 export function SiteFooter() {
   return (
     <footer className="border-t border-line/70">
-      {/* Bottom room keeps the fixed model credit clear of the last line on small screens. */}
-      <div className="mx-auto max-w-7xl px-6 pb-24 pt-16 sm:px-10 sm:pb-16">
+      <div className="mx-auto max-w-7xl px-6 pb-16 pt-16 sm:px-10">
         <div className="flex flex-col gap-12 md:flex-row md:items-end md:justify-between">
           <p className="font-display text-[clamp(2.5rem,7vw,5rem)] font-extrabold uppercase leading-[0.84] tracking-[-0.03em] text-ink">
             Always
@@ -62,6 +62,10 @@ export function SiteFooter() {
             <span className="text-line">/</span>
             <span className="text-accent">No.{driver.number}</span>
           </span>
+        </div>
+
+        <div className="mt-6">
+          <ModelCredit />
         </div>
       </div>
     </footer>

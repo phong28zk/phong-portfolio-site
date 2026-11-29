@@ -48,6 +48,21 @@ const RUBBER_LIFT = 2.6
 /** Lets the browser paint and take input between the heavy set-up steps, so they never stack into one long frame. */
 const yieldToPage = () => new Promise<void>((resolve) => setTimeout(resolve, 16))
 
+/** A shape painted on the ground: its corners in canvas fractions (0..1, y down), already in perspective. */
+export type GroundPolygon = { x: number; y: number }[]
+export interface PitLaneMarkings {
+  /** The lane's concrete, a faint fill so the car has a floor to stand on. */
+  surface: GroundPolygon[]
+  /** Slab joints across the lane. */
+  seams: GroundPolygon[]
+  /** White lane edges (garage side and fast-lane outer edge). */
+  edges: GroundPolygon[]
+  /** Dashes of the white line between the working lane and the fast lane. */
+  divider: GroundPolygon[]
+  /** Yellow pit box: a stripe down each side with a corner at each wheel. */
+  box: GroundPolygon[]
+}
+
 /** Handle returned by `createCarScene`; the transition drives `drive` and calls `render` each tick. */
 export interface CarScene {
   /**
@@ -63,6 +78,12 @@ export interface CarScene {
    * (0..1, y down), for the car square-on (yaw 0). Lets the page place tyre smoke on the real contact patches.
    */
   rearSmokeAnchors(): { points: { x: number; y: number }[]; behind: { x: number; y: number } }
+  /**
+   * The pit lane painted on the car's ground plane (the tyres' contact height), projected for the car at rest
+   * (yaw 0): concrete, slab joints, lane edges, the dashed fast-lane line and the pit box with a corner at each
+   * wheel, as ground polygons with real width, so they foreshorten like paint on the floor.
+   */
+  pitLaneMarkings(): PitLaneMarkings
   /** Draws one frame. `dt` is the elapsed time in seconds. */
   render(dt: number): void
   /** Re-reads the canvas CSS size (call on window resize). */
@@ -540,6 +561,66 @@ export async function createCarScene(canvas: HTMLCanvasElement, modelUrl: string
       pivot.rotation.y = yaw
       scene.updateMatrixWorld(true)
       return { points, behind: { x: dx / len / aspect, y: dy / len } }
+    },
+    pitLaneMarkings() {
+      const yaw = pivot.rotation.y
+      pivot.rotation.y = 0
+      poseTyres(0)
+      scene.updateMatrixWorld(true)
+      // The ground is where the tyres actually touch, not the model's lowest vertex.
+      const y = Math.min(...corners.map(({ fitted }) => new Box3().setFromObject(fitted).min.y))
+      const project = (x: number, z: number) => {
+        const ndc = new Vector3(x, y, z).project(camera)
+        return { x: (ndc.x + 1) / 2, y: (1 - ndc.y) / 2 }
+      }
+      /** A painted stripe `width` metres wide from (x1, z1) to (x2, z2), as a ground quad. */
+      const stripe = (x1: number, z1: number, x2: number, z2: number, width: number): GroundPolygon => {
+        const len = Math.hypot(x2 - x1, z2 - z1) || 1
+        const nx = (-(z2 - z1) / len) * (width / 2)
+        const nz = ((x2 - x1) / len) * (width / 2)
+        return [project(x1 + nx, z1 + nz), project(x2 + nx, z2 + nz), project(x2 - nx, z2 - nz), project(x1 - nx, z1 - nz)]
+      }
+      const polyline = (points: [number, number][], width: number) =>
+        points.slice(1).map(([x, z], i) => stripe(points[i][0], points[i][1], x, z, width))
+      // The car faces +Z with its middle on the origin; the camera sits on the +X side, so the fast lane is nearest.
+      const half = size.x / 2
+      const far = reach * 2.4
+      // Pit box geometry first; every lane line is then set a clear gap outside it, so they never touch.
+      const BOX_OFFSET = 0.12 // stripe centre outside the tyre's outer face
+      const BOX_LEG = 0.6 // how far each wheel corner reaches out from the side stripe
+      const STRIPE = 0.1
+      const boxOuter = half + BOX_OFFSET + BOX_LEG + STRIPE
+      const lane = boxOuter + 0.55
+      const fastEdge = lane + half * 3
+      const markings: PitLaneMarkings = {
+        surface: [[project(-lane, -far), project(-lane, far), project(fastEdge, far), project(fastEdge, -far)]],
+        seams: [],
+        edges: [stripe(-lane, -far, -lane, far, STRIPE), stripe(fastEdge, -far, fastEdge, far, STRIPE)],
+        divider: [],
+        box: [],
+      }
+      // Concrete slab joints across the lane, and the dashed fast-lane line.
+      for (let z = -far; z <= far; z += 2.6) markings.seams.push(stripe(-lane, z, fastEdge, z, 0.025))
+      for (let z = -far; z < far; z += 2) markings.divider.push(stripe(lane, z, lane, z + 1, STRIPE))
+      // The box: one stripe down each side of the car, turning outward at each wheel into the corner the crew works
+      // from, the front corner chamfered (as painted in a real pit box).
+      for (const side of [-1, 1]) {
+        const zs = corners.map(({ fitted }) => fitted.getWorldPosition(new Vector3())).filter((p) => Math.sign(p.x) === side).map((p) => p.z)
+        if (zs.length < 2) continue
+        const front = Math.max(...zs)
+        const rear = Math.min(...zs)
+        const x = side * (half + BOX_OFFSET)
+        const leg = side * BOX_LEG
+        markings.box.push(
+          ...polyline([[x + leg, rear], [x, rear], [x, front - 0.35], [x + side * 0.35, front], [x + leg, front]], STRIPE),
+          // a short tick on the end of each corner, square to the tyre
+          stripe(x + leg, rear - 0.25, x + leg, rear + 0.25, STRIPE),
+          stripe(x + leg, front - 0.25, x + leg, front + 0.25, STRIPE),
+        )
+      }
+      pivot.rotation.y = yaw
+      scene.updateMatrixWorld(true)
+      return markings
     },
     render(dt) {
       // Forward rolling: the wheel top moves toward +Z, the way the car faces. Capped so fast spin never strobes backwards.

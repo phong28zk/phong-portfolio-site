@@ -3,7 +3,8 @@ import gsap from 'gsap'
 import { useRouter } from '@tanstack/react-router'
 import { driver } from '../../content/driver'
 import { RaceNumber28 } from './race-number-28'
-import type { CarScene } from './rb22-transition-scene'
+import type { CarScene, PitLaneMarkings } from './rb22-transition-scene'
+import { PitLaneMarkingsLayer } from './pit-lane-markings'
 import { INTRO_END_EVENT } from './race-start-intro'
 import { createPitEngineSound } from './pit-engine-sound'
 import { makeTyreSmokePuff } from './smoke-cloud-texture'
@@ -77,6 +78,8 @@ export function RouteTransition() {
   const carImgRef = useRef<HTMLImageElement>(null)
   // The live 3D car; null until three.js and the model have loaded (idle time).
   const sceneRef = useRef<CarScene | null>(null)
+  // Pit lane lines projected by the 3D scene (null until it has loaded; the stand-in image has none).
+  const [lane, setLane] = useState<PitLaneMarkings | null>(null)
   // The knockout reveal layer (SVG) sits on its own fixed surface just ABOVE
   // the dark panel (same z, later in DOM). The dark panel shows through the
   // holes for the "solid" beat; once it fades, the new page (lower z, mounted
@@ -127,6 +130,7 @@ export function RouteTransition() {
         .then((scene) => {
           if (cancelled) return scene.dispose()
           sceneRef.current = scene
+          setLane(scene.pitLaneMarkings())
           if (carImgRef.current) carImgRef.current.style.visibility = 'hidden'
           canvas.style.visibility = 'visible'
         })
@@ -317,7 +321,10 @@ export function RouteTransition() {
           if (scene) Object.assign(scene.drive, { spin: 0, rearSpin: 0, yaw: 0.18, swap: 0 })
         })
         .set([...smoke, ...smokeExit, ...tyreSmoke], { autoAlpha: 0, scale: 0.4 })
+        .set(q('[data-lane]'), { autoAlpha: 0 })
         .to(panel, { yPercent: 0, duration: 0.4, ease: 'expo.out' })
+        // the pit lane fades up as the panel lands, before the car dives into its box
+        .to(q('[data-lane]'), { autoAlpha: 1, duration: 0.3, ease: 'power1.out' }, 0.12)
         // pit-stop header + stopwatch begins
         .to(header, { autoAlpha: 1, y: 0, duration: 0.3, ease: 'power3.out' }, 0.12)
         // the clock runs until the car is released
@@ -508,6 +515,9 @@ export function RouteTransition() {
           />
         ))}
       </div>
+
+      {/* pit lane on the ground, under the 28 and the car */}
+      <PitLaneMarkingsLayer markings={lane} />
 
       {/* No.28 — back layer, rises from below, overlapped by the car */}
       <div ref={numberRef} style={{ zIndex: 2 }}>
