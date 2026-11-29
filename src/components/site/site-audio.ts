@@ -22,10 +22,20 @@ export function siteAudio(): AudioContext | null {
   return shared
 }
 
-/** Tries to start the context and says whether sound will come out right now. */
+/**
+ * Tries to start the context and says whether sound scheduled now will be heard.
+ *
+ * `resume()` settles a moment later, so the click that starts a transition still finds the context suspended when the
+ * transition asks for sound; reading only `state === 'running'` made the first transition of every visit silent. Once
+ * the visitor has interacted with the page the resume is allowed and already on its way, so sound scheduled now plays as
+ * soon as it lands (a few milliseconds). Before any interaction it would only play late, whenever the first click
+ * comes, so it is skipped instead.
+ */
 export function audioReady(audio: AudioContext): boolean {
-  if (audio.state === 'suspended') void audio.resume()
-  return audio.state === 'running'
+  if (audio.state === 'running') return true
+  if (audio.state !== 'suspended') return false
+  void audio.resume()
+  return navigator.userActivation?.hasBeenActive ?? false
 }
 
 /**
