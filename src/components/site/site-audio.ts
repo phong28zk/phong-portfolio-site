@@ -39,6 +39,16 @@ export function audioReady(audio: AudioContext): boolean {
 }
 
 /**
+ * True while the browser still holds sound back: the context is not running and the visitor has not interacted with
+ * the page yet (Chrome on a cold load). The intro then waits on a "press to start" prompt.
+ */
+export function audioLocked(): boolean {
+  const audio = siteAudio()
+  if (!audio || audio.state === 'running') return false
+  return !(navigator.userActivation?.hasBeenActive ?? false)
+}
+
+/**
  * Fetches and decodes `public/audio/<name>.mp3` once (decoding works while the context is still locked). Resolves to
  * null if it cannot be loaded, so a missing file only means silence.
  */

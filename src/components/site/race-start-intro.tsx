@@ -3,6 +3,8 @@ import gsap from 'gsap'
 import { RaceNumber28 } from './race-number-28'
 import { CAR_WAIT_MS, createIntroCarPass, IntroCarLayer } from './intro-car-pass'
 import type { IntroCarPass } from './intro-car-pass'
+import { IntroStartSheet } from './intro-start-sheet'
+import { audioLocked, siteAudio } from './site-audio'
 
 const COLUMNS = [0, 1, 2, 3, 4]
 /** Seconds between one column of start lights coming on and the next. */
@@ -51,6 +53,10 @@ export function RaceStartIntro() {
   const rootRef = useRef<HTMLDivElement>(null)
   const carPassRef = useRef<IntroCarPass | null>(null)
   const [done, setDone] = useState(false)
+  // Browsers keep sound locked until the visitor's first click or key press, and no page can lift that on its own. While
+  // it is locked a start sheet waits for a press, so that press both unlocks sound and starts the lights.
+  const [gated, setGated] = useState(false)
+  const startRef = useRef<(() => void) | null>(null)
 
   // The intro owns a 3D scene and an audio context while it runs; this frees them wherever it ends.
   const endIntro = () => {
@@ -61,6 +67,8 @@ export function RaceStartIntro() {
   }
 
   const skipIntro = () => {
+    // While the start sheet waits it owns every click; the intro cannot be skipped before it has started.
+    if (gated) return
     markIntroPlayed()
     endIntro()
     setDone(true)
@@ -135,13 +143,26 @@ export function RaceStartIntro() {
       // keeps the timeline open past the pause above, so it cannot complete before the pass has been added
       .to({}, { duration: 0.1 }, 'out+=0.95')
 
-    frameId = window.requestAnimationFrame(() => {
+    const start = () => {
       markIntroPlayed()
       tl.play(0)
-    })
+    }
+    // Called by the start sheet inside the visitor's press: unlock sound, then run the lights.
+    const startFromPress = () => {
+      startRef.current = null
+      void siteAudio()?.resume()
+      start()
+    }
+    if (audioLocked()) {
+      startRef.current = startFromPress
+      setGated(true)
+    } else {
+      frameId = window.requestAnimationFrame(start)
+    }
 
     return () => {
       killed = true
+      startRef.current = null
       window.cancelAnimationFrame(frameId)
       tl.kill()
       endIntro()
@@ -217,7 +238,18 @@ export function RaceStartIntro() {
       <div data-dark aria-hidden className="pointer-events-none absolute inset-0 opacity-0" style={{ background: 'var(--color-deep)', zIndex: 3 }} />
       <IntroCarLayer />
 
-      <span data-skip-hint aria-hidden className="absolute bottom-8 z-[2] font-mono text-[0.6rem] uppercase tracking-[0.3em] text-muted">
+      {/* waits here while sound is locked: the press that starts the lights also turns sound on */}
+      {gated && (
+        <IntroStartSheet
+          onStart={() => {
+            startRef.current?.()
+            startRef.current = null
+          }}
+          onDone={() => setGated(false)}
+        />
+      )}
+
+      <span data-skip-hint aria-hidden className="absolute bottom-8 z-[2] font-mono text-[0.6rem] uppercase tracking-[0.3em] text-muted" style={{ visibility: gated ? 'hidden' : undefined }}>
         click to skip
       </span>
     </div>
