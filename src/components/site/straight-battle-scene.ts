@@ -1,5 +1,4 @@
 import {
-  AdditiveBlending,
   BackSide,
   Box3,
   BoxGeometry,
@@ -14,24 +13,23 @@ import {
   PerspectiveCamera,
   PMREMGenerator,
   Scene,
-  Sprite,
-  SpriteMaterial,
   Vector3,
   WebGLRenderer,
 } from 'three'
-import type { Material, Object3D, Texture } from 'three'
+import type { Material, MeshStandardMaterial, Object3D, Texture } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { BATTLE_SECONDS, CAR_SPEED, carPoses, carTime, frameAt, makeCarPoses, makeShotFrame, playbackRate, soundAt } from './battle-shot-director'
+import { BATTLE_SECONDS, HIGH_CAMERA, carPoses, carTime, frameAt, makeCarPoses, makeShotFrame, playbackRate, soundAt } from './battle-shot-director'
 import { createBattlePost } from './battle-post-processing'
 import { buildTrackWorld } from './battle-track-world'
-import { addWheelBlurDisc, createWheelBlurTexture } from './wheel-motion-blur'
+import { addWheelBlurDisc, createWheelBlurTexture, SILVER_RIM } from './wheel-motion-blur'
+import { mountWheelOnTrueAxle } from './wheel-true-axle'
 
 export { BATTLE_SECONDS }
 
 /**
- * Two cars finishing a lap at Yas Marina (battle-shot-director.ts): Hamilton's W11 and Verstappen's RB16B, a head-on shot
- * and a side-on one at the line, slowing into slow motion, drawn live for the race-start intro.
+ * Two cars finishing a lap at Yas Marina (battle-shot-director.ts): Hamilton's W11 and Verstappen's RB16B, a head-on shot,
+ * a high one at the line in slow motion, then the RB16B alone running on, drawn live for the race-start intro.
  *
  * The picture is a function of `drive.progress` (0..1), so the intro timeline can run, scrub or skip it. Only the wheels
  * keep a little state: they spin with the time passed to `render`.
@@ -50,7 +48,14 @@ const WHEEL_RADIUS = 0.33
 const BLUR_FROM_SPIN = 14
 const FULL_BLUR_SPIN = 90
 const MAX_BLUR_OPACITY = 0.85
-
+/** The W11's dark rims, as their blur disc's colour. */
+const W11_RIM = 0x2c3038
+/**
+ * The RB16B's GLB leaves every material at the glTF default metalness of 1, paint and carbon included. In a bright
+ * viewer that passes, but under the night lights the whole car turns into a mirror: black, with the orange kicker
+ * smeared over the engine cover. Only these stay metal; the rest become the painted, carbon and rubber surfaces they are.
+ */
+const RB16B_METALS = /chrome|wheel_hub|disc|mirror/i
 /** The light the cars sit in: dark, with long bright strips above and coloured panels at the sides, so paint and carbon pick up streaky reflections. */
 function createNightEnvironment(): Scene {
   const room = new Scene()
@@ -80,8 +85,9 @@ export interface BattleScene {
 
 interface RaceCar {
   group: Group
+  /** Each wheel's spinner, on the tyre's real axle (wheel-true-axle.ts). */
   wheels: Object3D[]
-  /** One rim blur disc per wheel, on the face the side-on camera (+X) sees. */
+  /** One rim blur disc per wheel, on the face the camera sees. */
   discs: Mesh[]
   which: 'w11' | 'rb16b'
 }
@@ -115,7 +121,6 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
   const world = buildTrackWorld(scene, anisotropy)
   await yieldToPage()
 
-  const tailLight = new SpriteMaterial({ color: new Color(3, 0.15, 0.07), blending: AdditiveBlending, depthWrite: false, transparent: true })
   const cars: RaceCar[] = []
   const blurTexture = createWheelBlurTexture()
   const textures = new Set<Texture>()
@@ -132,6 +137,8 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
       if (!mesh.isMesh) return
       mesh.castShadow = true
       for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        const standard = material as MeshStandardMaterial
+        if (which === 'rb16b' && standard.isMeshStandardMaterial && !RB16B_METALS.test(standard.name)) standard.metalness = 0
         for (const value of Object.values(material)) {
           const texture = value as Texture | null
           if (!texture?.isTexture) continue
@@ -145,15 +152,14 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
     model.position.set(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2)
     const group = new Group()
     group.add(model)
-    // the red rain light on the back of the car, the one point of colour that follows it through every shot
-    const rear = new Sprite(tailLight)
-    rear.position.set(0, (box.max.y - box.min.y) * 0.62, -(box.max.z - box.min.z) / 2 - 0.05)
-    rear.scale.set(0.4, 0.4, 1)
-    group.add(rear)
     scene.add(group)
-    // the side-on shot looks from +X, where most of the slow motion is seen
-    const discs = wheels.map((wheel) => addWheelBlurDisc(wheel, new Vector3(50, 0.4, 0), blurTexture))
-    cars.push({ group, wheels, discs, which })
+    // on the face the high finish shot sees, from -X; the head-on shot sees the wheels edge-on
+    const viewer = new Vector3(Math.sign(HIGH_CAMERA.x) * 50, 0.4, 0)
+    const axles = wheels.map(mountWheelOnTrueAxle)
+    // the RB16B's rims are silver, the W11's dark
+    const rim = which === 'rb16b' ? SILVER_RIM : W11_RIM
+    const discs = axles.map((axle) => addWheelBlurDisc(axle, viewer, blurTexture, rim))
+    cars.push({ group, wheels: axles, discs, which })
     await yieldToPage()
   }
 
@@ -180,8 +186,6 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
   // Reused every frame: the render loop allocates nothing.
   const poses = makeCarPoses()
   const shot = makeShotFrame()
-  const pair = new Vector3()
-  const focusPoint = new Vector3()
   let rate = 1
 
   const frame = () => {
@@ -190,14 +194,12 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
     carPoses(carTime(t), poses)
     for (const car of cars) {
       const pose = poses[car.which]
-      // the car is alive: a hum of vibration through the chassis and a hint of roll
-      const index = car.which === 'w11' ? 0 : 1
-      car.group.position.set(pose.x, 0.004 * Math.sin(t * 210 + index * 2), pose.z)
-      car.group.rotation.set(0, pose.yaw, 0.01 * Math.sin(t * 33 + index), 'YXZ')
+      // planted: no chassis hum (at 60 fps a fast one aliases into a visible shake)
+      car.group.position.set(pose.x, 0, pose.z)
+      car.group.rotation.set(0, pose.yaw, 0, 'YXZ')
     }
-    pair.set((poses.w11.x + poses.rb16b.x) / 2, 0, (poses.w11.z + poses.rb16b.z) / 2)
 
-    frameAt(t, shot)
+    frameAt(t, shot, camera.aspect)
     camera.position.copy(shot.position)
     camera.up.set(0, 1, 0)
     camera.lookAt(shot.lookAt)
@@ -206,11 +208,12 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
     camera.updateProjectionMatrix()
     world.follow(camera.position.x, camera.position.y, camera.position.z)
 
-    // the lights ride along with the pair
-    key.position.set(pair.x - 9, 20, pair.z - 8)
-    key.target.position.copy(pair)
-    kicker.position.set(pair.x - 12, 2.5, pair.z + 26)
-    kicker.target.position.copy(pair)
+    // the lights ride along with whatever the camera is on: the pair, then the RB16B alone
+    const subject = shot.lookAt
+    key.position.set(subject.x - 9, 20, subject.z - 8)
+    key.target.position.copy(subject)
+    kicker.position.set(subject.x - 12, 2.5, subject.z + 26)
+    kicker.target.position.copy(subject)
     return t
   }
 
@@ -226,7 +229,7 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
   }
   const draw = () => {
     const t = frame()
-    const focus = camera.position.distanceTo(focusPoint.set(pair.x, 0.5, pair.z))
+    const focus = camera.position.distanceTo(shot.lookAt)
     post.render(scene, camera, { time: t, focus, blur: shot.blur, fade: shot.fade, bars: shot.bars })
   }
   resize()
@@ -244,10 +247,11 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
     render(dt) {
       // Forward rolling: the top of the wheel moves toward +Z, the way the car faces. The real speed (slowed with the
       // picture in slow motion) drives the blur disc; the wheel itself turns no more than MAX_WHEEL_STEP a frame.
-      const spin = (CAR_SPEED / WHEEL_RADIUS) * rate
-      const step = Math.min(spin * dt, MAX_WHEEL_STEP)
-      const blur = MathUtils.smoothstep(spin, BLUR_FROM_SPIN, FULL_BLUR_SPIN) * MAX_BLUR_OPACITY
       for (const car of cars) {
+        // each car's own speed: the W11 slows once it lifts after the line
+        const spin = (poses[car.which].speed / WHEEL_RADIUS) * rate
+        const step = Math.min(spin * dt, MAX_WHEEL_STEP)
+        const blur = MathUtils.smoothstep(spin, BLUR_FROM_SPIN, FULL_BLUR_SPIN) * MAX_BLUR_OPACITY
         for (const wheel of car.wheels) wheel.rotation.x += step
         for (const disc of car.discs) {
           disc.visible = blur > 0.01
@@ -258,7 +262,6 @@ export async function createBattleScene(canvas: HTMLCanvasElement, urls: { rb16b
     },
     dispose() {
       world.dispose()
-      tailLight.dispose()
       blurTexture.dispose()
       for (const car of cars) {
         car.group.traverse((o) => {

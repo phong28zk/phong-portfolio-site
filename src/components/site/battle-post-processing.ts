@@ -15,7 +15,7 @@ import type { PerspectiveCamera, WebGLRenderer } from 'three'
 
 /**
  * The look of the shot, done after the scene is drawn: soft bloom and faint anamorphic streaks off the real lights only,
- * depth of field and motion blur on everything that is not the cars, a neutral slightly cool grade, grain, vignette and
+ * depth of field and motion blur on everything that is not the cars, a neutral slightly cool grade, vignette and
  * letterbox bars. The scene goes into a half-float target so lights can be far brighter than white before they are tone
  * mapped, which is what makes them bloom.
  */
@@ -94,8 +94,6 @@ uniform vec2 uBlurDir;
 uniform float uBlurAmount, uRadial;
 varying vec2 vUv;
 
-float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-
 vec3 fetch(vec2 uv) { return texture2D(tScene, clamp(uv, 0.001, 0.999)).rgb; }
 
 void main() {
@@ -112,7 +110,8 @@ void main() {
     hdr = fetch(uv);
   } else {
     hdr = vec3(0.0);
-    float jitter = hash2(uv * uRes + uTime);
+    // a fixed sample spread: a per-frame random one shimmers like a glitch over the whole background
+    float jitter = 0.5;
     for (int i = 0; i < 9; i++) {
       float f = (float(i) + jitter) / 9.0 - 0.5;
       float a = float(i) * 2.3999632;
@@ -134,16 +133,14 @@ void main() {
   c = pow(c, vec3(1.0 / 2.2));
 
   // grade: crushed blacks, a firm S curve, a touch cooler than neutral
-  float luma = dot(c, vec3(0.299, 0.587, 0.114));
   c = mix(c, c * c * (3.0 - 2.0 * c), 0.4);
   c *= vec3(0.985, 1.0, 1.02);
   c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.06);
   c = max(c - 0.015, 0.0) / 0.985;
 
-  // lens and film: vignette, grain
+  // lens: vignette (no film grain, which crawled like noise)
   vec2 q = (vUv - 0.5) * vec2(uRes.x / uRes.y, 1.0);
   c *= mix(1.0, smoothstep(1.05, 0.28, length(q)), 0.55);
-  c += (hash2(vUv * uRes + fract(uTime) * 91.0) - 0.5) * 0.025 * (1.0 - luma * 0.6);
 
   c *= 1.0 - uFade;
   if (vUv.y < uBars || vUv.y > 1.0 - uBars) c = vec3(0.0);
