@@ -10,7 +10,7 @@ import { MagneticCursor } from '../components/site/magnetic-cursor'
 import { SiteNav } from '../components/site/site-nav'
 import { RouteTransition } from '../components/site/route-transition'
 import { RaceStartIntro } from '../components/site/race-start-intro'
-import { BlueprintBackdrop } from '../components/site/blueprint-backdrop'
+import { BlueprintBackdrop, BlueprintFrameGlass } from '../components/site/blueprint-backdrop'
 
 const siteUrl = 'https://phong28os.pages.dev'
 const siteTitle = 'Tran Nam Phong — Frontend Developer · Forward Deployed AI Engineer'
@@ -23,7 +23,7 @@ export const Route = createRootRoute({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { name: 'theme-color', content: '#2A5AA8' },
+      { name: 'theme-color', content: '#1D4386' },
       { title: siteTitle },
       { name: 'description', content: siteDescription },
       { property: 'og:type', content: 'website' },
@@ -67,6 +67,7 @@ function RootComponent() {
           <Outlet />
         </div>
       </SmoothScroll>
+      <BlueprintFrameGlass />
     </RootDocument>
   )
 }

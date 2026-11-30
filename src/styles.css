@@ -24,9 +24,9 @@
   red is for the No.28, hazards and rare fills.
 */
 @theme {
-  --color-bg: #2a5aa8; /* blueprint paper (lighter, owner 2026-11-29) */
-  --color-bg-2: #2f62b2; /* raised sheet */
-  --color-surface: #3569ba; /* hover sheet */
+  --color-bg: #1d4386; /* blueprint paper (darker, owner 2026-11-30) */
+  --color-bg-2: #224b93; /* raised sheet */
+  --color-surface: #28549e; /* hover sheet */
   --color-line: rgba(255, 255, 255, 0.26); /* minor grid, hairlines */
   --color-line-strong: rgba(255, 255, 255, 0.5); /* major grid, frames */
   --color-deep: #06173d; /* diagonal dark field, footer, intro dark */
