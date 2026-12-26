@@ -20,6 +20,8 @@ import { refreshWeather } from './tyre-weather'
 // magnify with scale). This hull is the logo's "zone": an angular slanted banner
 // that reads as the brand silhouette and swallows the screen cleanly.
 const LOGO_ASPECT = 120 / 537.23
+// Size-independent first-render viewport (SSR + hydration); replaced on mount.
+const SSR_VIEWPORT = { w: 1920, h: 1080 } as const
 // The car is the live RB22 (src/components/site/rb22-transition-scene.ts). Until it has
 // loaded, or when WebGL is unavailable, the LED-grid render baked by
 // scripts/build-dot-matrix.mjs (transparent WebP, 1714x918) stands in for it.
@@ -96,17 +98,16 @@ export function RouteTransition() {
 
   // Actual viewport pixel dimensions drive the SVG viewBox so 1 user-unit = 1 px.
   // This eliminates `preserveAspectRatio="slice"` distortion on narrow portrait
-  // phones. Lazy initialiser reads window immediately on the client so the SVG is
-  // present in the first render — the GSAP effect (which runs after render) sees
-  // attached refs. On SSR `window` is undefined → falls back to 0,0 (nothing).
-  const [vp, setVp] = useState<{ w: number; h: number }>(() =>
-    typeof window !== 'undefined'
-      ? { w: window.innerWidth, h: window.innerHeight }
-      : { w: 0, h: 0 },
-  )
+  // phones. The first render (server AND client hydration) must be identical, so
+  // it uses a fixed placeholder size; the mount effect swaps in the real window
+  // size before any navigation can play. The SVG is always rendered, so the GSAP
+  // effect sees attached refs on mount and the same elements persist after the
+  // resize re-render (the layer is hidden until a transition plays).
+  const [vp, setVp] = useState<{ w: number; h: number }>(SSR_VIEWPORT)
 
   useEffect(() => {
     const update = () => setVp({ w: window.innerWidth, h: window.innerHeight })
+    update()
     window.addEventListener('resize', update)
     return () => window.removeEventListener('resize', update)
   }, [])
@@ -597,7 +598,7 @@ export function RouteTransition() {
       className="pointer-events-none fixed inset-0"
       style={{ zIndex: 'var(--z-transition)', opacity: 0, visibility: 'hidden' }}
     >
-      {vp.w > 0 && (() => {
+      {(() => {
         const { w, h } = vp
         const bw = Math.min(w * 0.6, 760)
         const bh = bw * LOGO_ASPECT

@@ -6,7 +6,12 @@ import tailwindcss from '@tailwindcss/vite'
 
 // TanStack Start owns the document; viteReact follows the start plugin.
 export default defineConfig({
-  server: { port: 3000 },
+  server: {
+    port: 3000,
+    // Agent worktrees live under .claude/worktrees and their builds write dist/; watching either reloads the
+    // open page on every build elsewhere, which swallows clicks mid-interaction.
+    watch: { ignored: ['**/.claude/**', '**/dist/**'] },
+  },
   plugins: [
     tsConfigPaths({ projects: ['./tsconfig.json'] }),
     tailwindcss(),

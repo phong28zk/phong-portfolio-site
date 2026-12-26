@@ -3,6 +3,7 @@ import gsap from 'gsap'
 import { RaceNumber28 } from './race-number-28'
 import { CAR_WAIT_MS, createIntroCarPass, IntroCarLayer } from './intro-car-pass'
 import type { IntroCarPass } from './intro-car-pass'
+import { IntroRotatePrompt, isPhonePortrait } from './intro-rotate-prompt'
 import { IntroStartSheet } from './intro-start-sheet'
 import { audioLocked, siteAudio } from './site-audio'
 
@@ -57,6 +58,9 @@ export function RaceStartIntro() {
   // it is locked a start sheet waits for a press, so that press both unlocks sound and starts the lights.
   const [gated, setGated] = useState(false)
   const startRef = useRef<(() => void) | null>(null)
+  // A phone held upright is first asked to turn sideways; the start logic waits in the ref until that prompt is done.
+  const [rotating, setRotating] = useState(false)
+  const afterRotateRef = useRef<(() => void) | null>(null)
 
   // The intro owns a 3D scene and an audio context while it runs; this frees them wherever it ends.
   const endIntro = () => {
@@ -67,8 +71,9 @@ export function RaceStartIntro() {
   }
 
   const skipIntro = () => {
-    // While the start sheet waits it owns every click; the intro cannot be skipped before it has started.
-    if (gated) return
+    // While the rotate prompt or the start sheet waits it owns every click; the intro cannot be skipped before it has
+    // started.
+    if (rotating || gated) return
     markIntroPlayed()
     endIntro()
     setDone(true)
@@ -153,16 +158,26 @@ export function RaceStartIntro() {
       void siteAudio()?.resume()
       start()
     }
-    if (audioLocked()) {
-      startRef.current = startFromPress
-      setGated(true)
+    // Asked only once the screen is ready to start, so a tap on the rotate prompt that unlocked sound skips the sheet.
+    const begin = () => {
+      if (audioLocked()) {
+        startRef.current = startFromPress
+        setGated(true)
+      } else {
+        frameId = window.requestAnimationFrame(start)
+      }
+    }
+    if (isPhonePortrait()) {
+      afterRotateRef.current = begin
+      setRotating(true)
     } else {
-      frameId = window.requestAnimationFrame(start)
+      begin()
     }
 
     return () => {
       killed = true
       startRef.current = null
+      afterRotateRef.current = null
       window.cancelAnimationFrame(frameId)
       tl.kill()
       endIntro()
@@ -175,7 +190,7 @@ export function RaceStartIntro() {
     <div
       ref={rootRef}
       onClick={skipIntro}
-      className="fixed inset-0 flex cursor-pointer flex-col items-center justify-center gap-12 overflow-hidden bg-bg"
+      className="fixed inset-0 flex cursor-pointer flex-col items-center justify-center gap-12 overflow-hidden bg-bg [@media(max-height:500px)]:gap-4"
       style={{ zIndex: 90 }}
     >
       {/* blueprint sheet: paper grid, frame, title block */}
@@ -190,17 +205,17 @@ export function RaceStartIntro() {
       {/* the gantry: brand plate + connecting bar + five light pods */}
       <div data-gantry className="relative z-[2] flex flex-col items-center will-change-transform">
         {/* top panel: the No.28, in the F1-logo position */}
-        <div className="mb-5">
-          <RaceNumber28 variant="plate" className="h-12 w-auto sm:h-14" />
+        <div className="mb-5 [@media(max-height:500px)]:mb-2">
+          <RaceNumber28 variant="plate" className="h-12 w-auto sm:h-14 [@media(max-height:500px)]:h-8" />
         </div>
 
-        <div className="relative flex items-start gap-3 sm:gap-5">
+        <div className="relative flex items-start gap-3 sm:gap-5 [@media(max-height:500px)]:gap-3">
           {/* connecting gantry bar behind the pods */}
           <div aria-hidden className="absolute inset-x-2 top-[14%] h-2 rounded-full" style={{ background: 'var(--color-deep)', border: HAIRLINE }} />
           {COLUMNS.map((c) => (
-            <div key={c} className="relative flex flex-col gap-2.5 rounded-lg p-2 sm:p-2.5" style={{ background: 'var(--color-deep)', border: HAIRLINE }}>
+            <div key={c} className="relative flex flex-col gap-2.5 rounded-lg p-2 sm:p-2.5 [@media(max-height:500px)]:gap-1.5 [@media(max-height:500px)]:p-1.5" style={{ background: 'var(--color-deep)', border: HAIRLINE }}>
               {ROWS.map((r) => (
-                <span key={r} className="relative grid h-11 w-11 place-items-center rounded-full sm:h-14 sm:w-14" style={{ background: 'var(--color-bg)', border: HAIRLINE }}>
+                <span key={r} className="relative grid h-11 w-11 place-items-center rounded-full sm:h-14 sm:w-14 [@media(max-height:500px)]:h-9 [@media(max-height:500px)]:w-9" style={{ background: 'var(--color-bg)', border: HAIRLINE }}>
                   {/* off LED face */}
                   <span className="absolute inset-[3px] rounded-full" style={{ background: '#0a1d48', backgroundImage: MESH_OFF, backgroundSize: '5px 5px' }} />
                   {/* lit (red) LED face: the one saturated colour on the sheet */}
@@ -217,7 +232,7 @@ export function RaceStartIntro() {
         </div>
 
         {/* dimension line across the pods */}
-        <div aria-hidden className="mt-4 flex w-full items-center gap-2 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-muted">
+        <div aria-hidden className="mt-4 [@media(max-height:500px)]:mt-2 flex w-full items-center gap-2 font-mono text-[0.6rem] uppercase tracking-[0.14em] text-muted">
           <span className="h-3 w-px bg-line-strong" />
           <span className="h-px flex-1 bg-line-strong" />
           <span>5 &times; 2 LED &middot; pitch 64</span>
@@ -228,7 +243,7 @@ export function RaceStartIntro() {
 
       {/* the line — appears as the lights go out */}
       <div data-go className="relative z-[2] flex flex-col items-center gap-2 text-center opacity-0 will-change-transform">
-        <span className="font-signature text-[clamp(2.4rem,9.4vw,6rem)] uppercase leading-none tracking-[-0.01em] text-accent">
+        <span className="font-signature text-[clamp(2.4rem,9.4vw,6rem)] uppercase leading-none tracking-[-0.01em] text-accent [@media(max-height:500px)]:text-[clamp(2.4rem,9.4vw,3.2rem)]">
           It&rsquo;s Lights Out
         </span>
         <span className="font-mono text-[clamp(0.8rem,2.4vw,1.2rem)] tracking-[0.08em] text-silver">{'// and away we go'}</span>
@@ -237,6 +252,18 @@ export function RaceStartIntro() {
       {/* the sheet wipes to deep blue after the lights, then the photo finish plays */}
       <div data-dark aria-hidden className="pointer-events-none absolute inset-0 opacity-0" style={{ background: 'var(--color-deep)', zIndex: 3 }} />
       <IntroCarLayer />
+
+      {rotating && (
+        <IntroRotatePrompt
+          onDone={() => {
+            // Inside the tap when the button was used, so sound is unlocked for a start that needs no sheet.
+            void siteAudio()?.resume()
+            setRotating(false)
+            afterRotateRef.current?.()
+            afterRotateRef.current = null
+          }}
+        />
+      )}
 
       {/* waits here while sound is locked: the press that starts the lights also turns sound on */}
       {gated && (
@@ -249,7 +276,7 @@ export function RaceStartIntro() {
         />
       )}
 
-      <span data-skip-hint aria-hidden className="absolute bottom-8 z-[2] font-mono text-[0.6rem] uppercase tracking-[0.3em] text-muted" style={{ visibility: gated ? 'hidden' : undefined }}>
+      <span data-skip-hint aria-hidden className="absolute bottom-8 z-[2] font-mono text-[0.6rem] uppercase tracking-[0.3em] text-muted" style={{ visibility: rotating || gated ? 'hidden' : undefined }}>
         click to skip
       </span>
     </div>

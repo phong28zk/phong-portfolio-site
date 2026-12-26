@@ -1,21 +1,11 @@
 import { useEffect, useRef } from 'react'
 import gsap from 'gsap'
-import { kit } from '../../content/kit'
-import { peelFrame } from './page-peel-geometry'
+import { IntroStartSheetDrawing } from './intro-start-sheet-drawing'
+import { peelFrame } from './sheet-fold-geometry'
 
 // drop-shadow (not box-shadow) so the resting shadow follows the clipped shape while the page peels away
 const SHEET_SHADOW = 'drop-shadow(0 18px 24px rgba(3,12,32,0.55))'
 const FLAP_SHADOW = 'drop-shadow(0 18px 24px rgba(3,12,32,0.55))'
-
-/** Registration cross in one corner of the sheet. */
-function Cross({ className }: { className: string }) {
-  return (
-    <span aria-hidden className={`pointer-events-none absolute h-3 w-3 ${className}`}>
-      <span className="absolute left-1/2 top-0 h-full w-px bg-line-strong" />
-      <span className="absolute left-0 top-1/2 h-px w-full bg-line-strong" />
-    </span>
-  )
-}
 
 /**
  * Start screen shown while browser sound is locked: a tilted drafting sheet of the tech stack, drawn as a system
@@ -149,90 +139,21 @@ export function IntroStartSheet({ onStart, onDone }: { onStart: () => void; onDo
     >
       <div
         ref={sheetRef}
-        className="relative"
-        style={{
-          width: 'min(1240px, 90vw, 128vh)',
-          transform: 'rotate(-3.5deg)',
-          filter: SHEET_SHADOW,
-        }}
+        // phone portrait: a taller page tilted less; short landscape: a wide page bounded by the height
+        className="relative w-[min(1240px,90vw,128vh)] [transform:rotate(-3.5deg)] max-sm:w-[88vw] max-sm:[transform:rotate(-2.5deg)] [@media(max-height:500px)]:w-[min(1240px,90vw,160vh)]"
+        style={{ filter: SHEET_SHADOW }}
       >
         {/* the page still lying flat; clipped to the not-yet-peeled part once the peel starts */}
-        <div ref={frontRef} className="bg-blueprint-paper relative border border-line-strong sm:aspect-[3/2]">
+        <div ref={frontRef} className="bg-blueprint-paper relative aspect-[3/4] border border-line-strong sm:aspect-[3/2] [@media(max-height:500px)]:aspect-[2/1]">
           <div ref={foldShadeRef} aria-hidden className="pointer-events-none absolute inset-0 z-10" />
-          {/* inner margin frame, registration crosses, dimension lines */}
-          <span aria-hidden className="pointer-events-none absolute inset-2 border border-line" />
-          <Cross className="left-1 top-1" />
-          <Cross className="right-1 top-1" />
-          <Cross className="bottom-1 left-1" />
-          <Cross className="bottom-1 right-1" />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute left-9 right-6 top-3.5 flex items-center gap-2 font-mono text-[0.5rem] uppercase tracking-[0.14em] text-muted lg:text-[0.6rem]"
-          >
-            <span className="h-2 w-px bg-line-strong" />
-            <span className="h-px flex-1 bg-line-strong" />
-            <span>1240</span>
-            <span className="h-px flex-1 bg-line-strong" />
-            <span className="h-2 w-px bg-line-strong" />
-          </div>
-          <div
-            aria-hidden
-            className="pointer-events-none absolute bottom-16 left-3.5 top-9 flex flex-col items-center gap-2 font-mono text-[0.5rem] uppercase tracking-[0.14em] text-muted lg:text-[0.6rem]"
-          >
-            <span className="h-px w-2 bg-line-strong" />
-            <span className="w-px flex-1 bg-line-strong" />
-            <span className="[writing-mode:vertical-rl] rotate-180">TECH STACK</span>
-            <span className="w-px flex-1 bg-line-strong" />
-            <span className="h-px w-2 bg-line-strong" />
-          </div>
-
-          {/* the stack as a system diagram: modules joined by hairline connectors */}
-          <div className="relative min-h-[21rem] pb-24 pl-10 pr-7 pt-10 sm:absolute sm:inset-0 sm:min-h-0 sm:pb-[4.5rem]">
-            <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none">
-              <g stroke="rgba(255,255,255,0.5)" strokeWidth="1" vectorEffect="non-scaling-stroke" fill="none">
-                <line x1="50" y1="0" x2="50" y2="100" vectorEffect="non-scaling-stroke" />
-                <line x1="0" y1="50" x2="100" y2="50" vectorEffect="non-scaling-stroke" />
-              </g>
-            </svg>
-            <div className="relative grid h-full grid-cols-2 gap-x-6 gap-y-5 opacity-60">
-              {kit.map((g) => (
-                <div
-                  key={g.group}
-                  className={`${g.items.some((i) => i.core) ? 'flex' : 'hidden sm:flex'} min-w-0 flex-col gap-2 border border-dashed border-line-strong bg-bg p-2.5 sm:p-3 lg:gap-3 lg:p-4`}
-                >
-                  <span className="font-mono text-[0.6rem] uppercase tracking-[0.14em] text-ink lg:text-[0.72rem]">{g.group}</span>
-                  <div className="flex flex-wrap content-start gap-1">
-                    {g.items.map((item) => (
-                      <span
-                        key={item.name}
-                        className={`${item.core ? '' : 'hidden sm:inline-flex'} items-center gap-1 border px-1.5 py-0.5 font-mono text-[0.55rem] leading-none text-silver sm:text-[0.62rem] lg:px-2 lg:py-1 lg:text-[0.75rem] ${item.core ? 'border-accent' : 'border-line'}`}
-                      >
-                        {item.core && <span aria-hidden className="h-1 w-1 bg-accent" />}
-                        {item.name}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* title block */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute bottom-3 right-3 border border-line-strong bg-bg px-2.5 py-1.5 font-mono text-[0.5rem] uppercase leading-[1.6] tracking-[0.12em] text-muted sm:text-[0.55rem] lg:text-[0.65rem]"
-          >
-            <div className="text-ink">DWG TNP-28 &middot; TECH STACK</div>
-            <div>SCALE 1:1 &middot; REV 2026</div>
-            <div>SHEET 0/4</div>
-          </div>
+          <IntroStartSheetDrawing />
 
           {/* play button over a backing plate so the dimmed modules never fight it */}
           <div
             ref={plateRef}
-            className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3 border border-line-strong bg-deep/85 px-7 py-5 backdrop-blur-[3px] sm:px-9 lg:gap-4 lg:px-12 lg:py-7"
+            className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3 border border-line-strong bg-deep/85 px-7 py-5 backdrop-blur-[3px] sm:px-9 lg:gap-4 lg:px-12 lg:py-7 max-sm:gap-1.5 [@media(max-height:500px)]:gap-1.5 max-sm:px-4 [@media(max-height:500px)]:px-4 max-sm:py-3 [@media(max-height:500px)]:py-3"
           >
-            <div ref={pressRef} className="relative grid h-[8.25rem] w-[8.25rem] place-items-center lg:h-[10.5rem] lg:w-[10.5rem]">
+            <div ref={pressRef} className="relative grid h-[8.25rem] w-[8.25rem] place-items-center lg:h-[10.5rem] lg:w-[10.5rem] max-sm:h-[5.25rem] [@media(max-height:500px)]:h-[5.25rem] max-sm:w-[5.25rem] [@media(max-height:500px)]:w-[5.25rem]">
               <svg ref={ringRef} aria-hidden viewBox="0 0 100 100" className="pointer-events-none absolute inset-0 h-full w-full">
                 <circle cx="50" cy="50" r="48" fill="none" stroke="rgba(255,255,255,0.55)" strokeWidth="0.8" strokeDasharray="3 3" />
               </svg>
@@ -243,20 +164,20 @@ export function IntroStartSheet({ onStart, onDone }: { onStart: () => void; onDo
                     rippleRefs.current[i] = el
                   }}
                   aria-hidden
-                  className="pointer-events-none absolute h-[5.5rem] w-[5.5rem] rounded-full border-2 border-accent opacity-0 lg:h-28 lg:w-28"
+                  className="pointer-events-none absolute h-[5.5rem] w-[5.5rem] rounded-full border-2 border-accent opacity-0 lg:h-28 lg:w-28 max-sm:h-14 [@media(max-height:500px)]:h-14 max-sm:w-14 [@media(max-height:500px)]:w-14"
                 />
               ))}
               <span
                 ref={burstRef}
                 aria-hidden
-                className="pointer-events-none absolute h-[5.5rem] w-[5.5rem] rounded-full border-2 border-accent opacity-0 lg:h-28 lg:w-28"
+                className="pointer-events-none absolute h-[5.5rem] w-[5.5rem] rounded-full border-2 border-accent opacity-0 lg:h-28 lg:w-28 max-sm:h-14 [@media(max-height:500px)]:h-14 max-sm:w-14 [@media(max-height:500px)]:w-14"
               />
               <button
                 type="button"
                 aria-label="Start the intro with sound"
-                className="relative grid h-[5.5rem] w-[5.5rem] cursor-pointer place-items-center rounded-full bg-accent transition-[transform,box-shadow] duration-200 hover:scale-[1.06] hover:shadow-[0_0_34px_8px_rgba(255,201,6,0.5)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/80 sm:h-24 sm:w-24 lg:h-28 lg:w-28"
+                className="relative grid h-[5.5rem] w-[5.5rem] cursor-pointer place-items-center rounded-full bg-accent transition-[transform,box-shadow] duration-200 hover:scale-[1.06] hover:shadow-[0_0_34px_8px_rgba(255,201,6,0.5)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/80 sm:h-24 sm:w-24 lg:h-28 lg:w-28 max-sm:h-14 [@media(max-height:500px)]:h-14 max-sm:w-14 [@media(max-height:500px)]:w-14"
               >
-                <svg aria-hidden viewBox="0 0 24 24" className="h-9 w-9 translate-x-[7%] sm:h-10 sm:w-10 lg:h-12 lg:w-12">
+                <svg aria-hidden viewBox="0 0 24 24" className="h-9 w-9 translate-x-[7%] sm:h-10 sm:w-10 lg:h-12 lg:w-12 max-sm:h-6 [@media(max-height:500px)]:h-6 max-sm:w-6 [@media(max-height:500px)]:w-6">
                   <path
                     d="M8.5 5.6v12.8c0 .8.9 1.3 1.6.8l9.4-6.4c.6-.4.6-1.2 0-1.6L10.1 4.8c-.7-.5-1.6 0-1.6.8z"
                     fill="#fff"
@@ -267,9 +188,10 @@ export function IntroStartSheet({ onStart, onDone }: { onStart: () => void; onDo
                 </svg>
               </button>
             </div>
-            <span className="font-signature text-2xl uppercase leading-none lg:text-4xl tracking-[0.06em] text-ink">Press start</span>
-            <span className="font-mono text-[0.55rem] uppercase tracking-[0.22em] text-muted lg:text-[0.65rem]">
-              sound on &middot; click or any key
+            <span className="font-signature text-2xl uppercase leading-none lg:text-4xl tracking-[0.06em] text-ink max-sm:text-[1.25rem] [@media(max-height:500px)]:text-[1.25rem]">Press start</span>
+            <span className="font-mono text-[0.55rem] uppercase tracking-[0.22em] text-muted lg:text-[0.65rem] max-sm:whitespace-nowrap [@media(max-height:500px)]:whitespace-nowrap max-sm:text-[0.45rem] [@media(max-height:500px)]:text-[0.45rem]">
+              sound on &middot; <span className="max-sm:hidden [@media(max-height:500px)]:hidden">click or any key</span>
+              <span className="hidden max-sm:inline [@media(max-height:500px)]:inline">tap</span>
             </span>
           </div>
         </div>

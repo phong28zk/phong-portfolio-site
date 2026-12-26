@@ -1,3 +1,4 @@
+// Named without "page-peel": ad blockers block that path as a peel-ad format, and the whole client then fails to load.
 /**
  * Pure geometry for a page peeled from the bottom-right corner. Everything lives in the sheet's local pixel space
  * (origin top-left, y down). The fold is the line n·x = d with n pointing toward the bottom-right corner; the part of
