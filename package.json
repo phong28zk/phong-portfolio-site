@@ -2,7 +2,9 @@
   "name": "phong-portfolio-site",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.14.0",
   "scripts": {
+    "preinstall": "npx -y only-allow pnpm",
     "dev": "vite dev --port 3000",
     "build": "vite build",
     "start": "node .output/server/index.mjs",

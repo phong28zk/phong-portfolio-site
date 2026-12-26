@@ -1,4 +1,4 @@
-// Acceptance checks for the race-start photo finish (run: node scripts/check-photo-finish.mjs, or npm run check:photo-finish).
+// Acceptance checks for the race-start photo finish (run: node scripts/check-photo-finish.mjs, or pnpm check:photo-finish).
 // The director is pure TypeScript with no DOM, so node's built-in type stripping loads it directly.
 import * as director from '../src/components/site/battle-shot-director.ts'
 

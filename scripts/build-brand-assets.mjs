@@ -1,5 +1,5 @@
 // Builds the TNP28 brand assets: outlined SVG logos (D-DIN letters + the No.28 plate) and the raster icons.
-// Run: npm run build:brand. Prints the convex hull the route transition uses (paste into route-transition.tsx).
+// Run: pnpm build:brand. Prints the convex hull the route transition uses (paste into route-transition.tsx).
 import { readFileSync, writeFileSync } from 'node:fs'
 import opentype from 'opentype.js'
 import sharp from 'sharp'
